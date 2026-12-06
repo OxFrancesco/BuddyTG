@@ -89,6 +89,26 @@ The export refuses to overwrite an existing file; pick a new output path instead
 
 Expect the export to be ordered oldest first and to retain timestamps, message IDs, rich text, tags, forwards, and reply links where Telegram exposes them. Afterward, report the destination and exported count printed by the CLI. Do not reproduce private bookmark contents unless the task requires analyzing them.
 
+## Delete or label Saved Messages
+
+Delete one or more messages from Saved Messages only (every ID is verified to belong to Saved Messages before anything is deleted):
+
+```ts
+await runBuddyTG("saved", "delete", String(messageId))
+```
+
+Add, replace, remove, or clear Saved Messages labels (tags use Telegram reaction emojis, `custom:<document-id>`, or an existing label title):
+
+```ts
+await runBuddyTG("saved", "label", String(messageId), "🔥", "--title", "Work")
+await runBuddyTG("saved", "label", String(messageId), "Work")
+await runBuddyTG("saved", "label", String(messageId), "--remove", "Work")
+await runBuddyTG("saved", "label", String(messageId), "--clear")
+await runBuddyTG("saved", "labels")
+await runBuddyTG("saved", "labels", "rename", "🔥", "Urgent")
+await runBuddyTG("saved", "labels", "unname", "🔥")
+```
+
 ## Resolve chats
 
 List recent dialogs before sending when a peer is not unambiguous:
