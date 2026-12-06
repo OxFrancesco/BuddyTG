@@ -4,6 +4,7 @@ import { resolve } from "node:path"
 import { lstat } from "node:fs/promises"
 import { runCLI, type RunCLI } from "./runner"
 import { registerAccount } from "./account"
+import { validateLabelTitle, validateTagInput } from "../src/saved"
 import { assertNotSecret } from "../src/secret-path"
 import { createSendLimiter, type SendClock } from "./send-limiter"
 
@@ -89,6 +90,60 @@ export function registerBuddyTG(pi: Pick<ExtensionAPI, "registerTool" | "registe
     },
   })
   pi.registerTool({
+    name: "buddytg_saved_delete", label: "BuddyTG delete saved", description: "Delete one or more messages from Saved Messages only. Verifies every ID belongs to Saved Messages before deleting anything. Output capped at 24 KiB.",
+    parameters: Type.Object({ messageIds: Type.Array(messageId, { minItems: 1, maxItems: 100 }) }),
+    async execute(_id, p, signal) {
+      return result(await run(["saved", "delete", ...p.messageIds.map(String)], signal))
+    },
+  })
+  pi.registerTool({
+    name: "buddytg_saved_label", label: "BuddyTG label saved", description: "Add, replace, remove, or clear labels on a Saved Message, or rename/unname a Saved Messages label tag globally. Output capped at 24 KiB.",
+    parameters: Type.Object({
+      action: Type.Optional(Type.Union([Type.Literal("add"), Type.Literal("replace"), Type.Literal("remove"), Type.Literal("clear"), Type.Literal("rename"), Type.Literal("unname")])),
+      messageId: Type.Optional(messageId),
+      tag: Type.Optional(Type.String({ minLength: 1, maxLength: 64 })),
+      title: Type.Optional(Type.String({ minLength: 1, maxLength: 12 })),
+    }),
+    async execute(_id, p, signal) {
+      const action = p.action ?? "add"
+      if (action === "rename") {
+        if (p.messageId !== undefined) throw new Error("messageId cannot be used with action 'rename'.")
+        if (p.tag === undefined) throw new Error("tag is required for action 'rename'.")
+        if (p.title === undefined) throw new Error("title is required for action 'rename'.")
+        return result(await run(["saved", "labels", "rename", validateTagInput(p.tag), validateLabelTitle(p.title)], signal))
+      }
+      if (action === "unname") {
+        if (p.messageId !== undefined) throw new Error("messageId cannot be used with action 'unname'.")
+        if (p.tag === undefined) throw new Error("tag is required for action 'unname'.")
+        if (p.title !== undefined) throw new Error("title cannot be used with action 'unname'.")
+        return result(await run(["saved", "labels", "unname", validateTagInput(p.tag)], signal))
+      }
+      if (p.messageId === undefined) throw new Error(`messageId is required for action '${action}'.`)
+      if (action === "clear") {
+        if (p.tag !== undefined || p.title !== undefined) throw new Error("tag and title cannot be used with action 'clear'.")
+        return result(await run(["saved", "label", String(p.messageId), "--clear"], signal))
+      }
+      if (p.tag === undefined) throw new Error(`tag is required for action '${action}'.`)
+      const tag = validateTagInput(p.tag)
+      if (action === "remove") {
+        if (p.title !== undefined) throw new Error("title cannot be used with action 'remove'.")
+        return result(await run(["saved", "label", String(p.messageId), "--remove", tag], signal))
+      }
+      return result(await run([
+        "saved", "label", String(p.messageId), tag,
+        ...(p.title === undefined ? [] : ["--title", validateLabelTitle(p.title)]),
+        ...(action === "replace" ? ["--replace"] : []),
+      ], signal))
+    },
+  })
+  pi.registerTool({
+    name: "buddytg_saved_labels", label: "BuddyTG saved labels", description: "List Saved Messages label tags with their emoji or custom ID, optional label title, and message count. Output capped at 24 KiB.",
+    parameters: Type.Object({}),
+    async execute(_id, _p, signal) {
+      return result(await run(["saved", "labels"], signal))
+    },
+  })
+  pi.registerTool({
     name: "buddytg_send_file", label: "BuddyTG send file", description: "Upload one local regular file as an exact-byte document to a verified numeric Telegram ID. The user approves each upload in Telegram before any bytes are sent. BuddyTG's secret store is refused. BUDDYTG_CONFIRM_SENDS=1 additionally confirms path, size, recipient and caption in the pi UI. CLI verifies recipient before upload. Output capped at 24 KiB." + SEND_LIMITS,
     parameters: Type.Object({ recipientId: id, path: Type.String({ minLength: 1, maxLength: 4096 }), caption: Type.Optional(Type.String({ maxLength: 1024 })) }),
     async execute(_id, p, signal, _update, ctx) {
@@ -117,7 +172,7 @@ export function registerBuddyTG(pi: Pick<ExtensionAPI, "registerTool" | "registe
         catch { ctx.ui.notify("BuddyTG account check failed. Run bun run buddytg whoami in the BuddyTG directory.", "error") }
         return
       }
-      ctx.ui.notify("BuddyTG tools: buddytg_whoami, buddytg_chats, buddytg_history, buddytg_search, buddytg_unread, buddytg_send, buddytg_reply, buddytg_send_file. Message sends are auto-approved by default, including headless modes. File uploads always need approval in Telegram before bytes are sent, and BuddyTG's secret store is refused. BUDDYTG_CONFIRM_SENDS=1 additionally confirms sends in the pi UI. /buddytg login opens private QR login; logout requires confirmation; refresh checks the account; status shows the last check. Exports, downloads and bot setup remain in the standalone CLI." + SEND_LIMITS, "info")
+      ctx.ui.notify("BuddyTG tools: buddytg_whoami, buddytg_chats, buddytg_history, buddytg_search, buddytg_unread, buddytg_send, buddytg_reply, buddytg_saved_delete, buddytg_saved_label, buddytg_saved_labels, buddytg_send_file. Message sends are auto-approved by default, including headless modes. File uploads always need approval in Telegram before bytes are sent, and BuddyTG's secret store is refused. BUDDYTG_CONFIRM_SENDS=1 additionally confirms sends in the pi UI. /buddytg login opens private QR login; logout requires confirmation; refresh checks the account; status shows the last check. Exports, downloads and bot setup remain in the standalone CLI." + SEND_LIMITS, "info")
     },
   })
 }

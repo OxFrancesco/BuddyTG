@@ -32,6 +32,7 @@ import {
 } from "./permission-hook"
 import { prompt, promptSecret } from "./prompt"
 import { runMain } from "./run-main"
+import { parseSavedCommand, runSavedCommand } from "./saved"
 import {
   KC_API_HASH,
   KC_API_ID,
@@ -86,6 +87,21 @@ Usage:
      --archived             Include archived chats
   buddytg bookmarks [file]       Export all Saved Messages to a new markdown file (default: saved-messages.md)
      --download-media       Also download media files next to the export
+  buddytg saved delete <message-id> [message-id...]
+                                 Delete one or more messages from Saved Messages only
+  buddytg saved label <message-id> <tag>
+                                 Add a label tag to a Saved Message (emoji, custom:<id>, or existing label name)
+     --title <name>         Also set or update the tag's label name (max 12 chars)
+     --replace              Replace existing labels on that message instead of adding
+  buddytg saved label <message-id> --remove <tag>
+                                 Remove one label tag from a Saved Message
+  buddytg saved label <message-id> --clear
+                                 Remove all label tags from a Saved Message
+  buddytg saved labels           List Saved Messages labels with their tags, names, and counts
+  buddytg saved labels rename <tag> <title>
+                                 Set or update the label name for a tag (max 12 chars)
+  buddytg saved labels unname <tag>
+                                 Clear the label name for a tag
   buddytg bot login              Set up your notification bot (token from @BotFather)
   buddytg notify <message>       Notify yourself via your own bot (real push notification)
      --html                 Parse message as HTML (<b>, <i>, <code>, <a href>, <tg-spoiler>...)
@@ -477,6 +493,8 @@ const command = (): Effect.Effect<unknown, unknown, Keychain> => {
       return parseArgs(() => parseChatsArgs(rest)).pipe(Effect.flatMap(chats))
     case "bookmarks":
       return exportBookmarks(args[0], flags.includes("--download-media"))
+    case "saved":
+      return parseArgs(() => parseSavedCommand(rest)).pipe(Effect.flatMap(runSavedCommand))
     case "mcp":
       if (rest.length === 0) return runStdio()
       if (rest[0] === "http") {

@@ -14,6 +14,7 @@ import {
   writePrivateFile,
 } from "./file-transfer"
 import { FileTransferError } from "./file-commands"
+import { fetchSavedTags, formatTagReaction, tagReactionKey } from "./saved"
 import { tryPromiseSettled } from "./settled"
 import { makeAuthedClient, saveSession, tg } from "./telegram"
 
@@ -73,6 +74,11 @@ export const exportBookmarks = Effect.fn("exportBookmarks")(function* (
     catch: (error) => new FileTransferError({ message: messageOf(error) }),
   })
   const client = yield* makeAuthedClient
+  const tagTitles = new Map<string, string>()
+  for (const tag of yield* fetchSavedTags(client).pipe(Effect.orElseSucceed(() => []))) {
+    const key = tagReactionKey(tag.reaction)
+    if (key && tag.title) tagTitles.set(key, tag.title)
+  }
   const messages = yield* tg(async () => {
     const all = []
     for await (const msg of client.iterHistory("me")) all.push(msg)
@@ -109,9 +115,15 @@ export const exportBookmarks = Effect.fn("exportBookmarks")(function* (
 
     // tags (Saved Messages tags are reactions under the hood)
     const tags = (msg.reactions?.reactions ?? [])
-      .map((r) => (typeof r.emoji === "string" ? r.emoji : "[custom]"))
-      .filter((e) => e !== "[custom]")
-    if (tags.length > 0) lines.push(`Tags: ${tags.join(" ")}`, "")
+      .map((r) => {
+        const formatted = formatTagReaction(r.raw.reaction)
+        if (!formatted) return undefined
+        const key = tagReactionKey(r.raw.reaction)
+        const title = key ? tagTitles.get(key) : undefined
+        return title ? `${formatted} ${title}` : formatted
+      })
+      .filter((t): t is string => t !== undefined)
+    if (tags.length > 0) lines.push(`Tags: ${tags.join(", ")}`, "")
 
     if (msg.media) {
       let marker = `*[media: ${msg.media.type}]*`

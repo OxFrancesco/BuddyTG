@@ -16,6 +16,7 @@ BuddyTG uses [mtcute](https://mtcute.dev) for MTProto, [Effect](https://effect.w
 - Export the full history of every chat to JSON lines files through Telegram's data export session
 - Sign in with a QR code or phone number
 - Export Saved Messages to Markdown, preserving rich text, tags, forwards, and reply links
+- Label, rename, list, and delete messages in Saved Messages
 - Optionally download media alongside an export
 - Send Telegram push notifications through your own bot, with HTML, MarkdownV2, and silent delivery support
 - Ask a correlated free-text or multiple-choice question and wait for the Telegram response
@@ -240,6 +241,34 @@ The export refuses to overwrite an existing file. Choose a new path or remove th
 
 Exports are ordered oldest first. Each entry includes its timestamp and message ID; rich formatting, tags, forwarded-message attribution, and links between replies are retained where available.
 
+### Manage Saved Messages labels and deletions
+
+```bash
+# Delete one or more messages from Saved Messages only
+bun run buddytg saved delete 4120 4121
+
+# Add a tag to a Saved Message (standard Telegram reaction emoji, custom:<id>, or an existing label name)
+bun run buddytg saved label 4120 🔥
+
+# Add a tag and set its label title (max 12 characters)
+bun run buddytg saved label 4120 🔥 --title Work
+
+# Tag another message by its existing label title, or replace existing tags on the message
+bun run buddytg saved label 4121 Work
+bun run buddytg saved label 4121 👍 --replace
+
+# Remove one tag or clear all tags from a Saved Message
+bun run buddytg saved label 4120 --remove 🔥
+bun run buddytg saved label 4120 --clear
+
+# List all Saved Messages labels, rename one, or clear its title
+bun run buddytg saved labels
+bun run buddytg saved labels rename 🔥 Urgent
+bun run buddytg saved labels unname 🔥
+```
+
+`saved delete` checks that every ID belongs to Saved Messages before deleting anything. If any ID is missing or belongs to another chat, it stops without deleting. Saved Messages tags use Telegram's reaction tags under the hood (Telegram Premium). `history me` also includes a `tags` array on labeled Saved Messages.
+
 ### Configure bot notifications
 
 Notifications use the Telegram Bot API, which produces normal mobile and desktop push notifications without sending from your user account.
@@ -377,6 +406,9 @@ does one thing and exits, so nothing carries over between requests.
 | `buddytg_chats` | Lists or searches dialogs and their numeric IDs |
 | `buddytg_send` | Sends text to a numeric ID |
 | `buddytg_reply` | Replies to one message ID; sends nothing if that message is gone |
+| `buddytg_saved_delete` | Deletes one or more messages from Saved Messages only |
+| `buddytg_saved_label` | Adds, replaces, removes, or clears labels on a Saved Message, or renames/unnames a label tag |
+| `buddytg_saved_labels` | Lists Saved Messages label tags with their titles and counts |
 | `buddytg_history` | Reads a chat's recent messages, oldest first (stdio, or HTTP with `--allow-read`) |
 | `buddytg_search` | Searches all chats or one chat (stdio, or HTTP with `--allow-read`) |
 | `buddytg_unread` | Lists chats with unread messages (stdio, or HTTP with `--allow-read`) |

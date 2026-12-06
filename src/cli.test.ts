@@ -118,6 +118,18 @@ test("rejects malformed permission hook input before reading bot configuration",
   expect(stderr).not.toContain("Telegram bot is not configured")
 })
 
+test("rejects invalid saved command arguments before authentication", async () => {
+  const del = await runCli("saved", "delete", "0")
+  expect(del.exitCode).toBe(1)
+  expect(del.stderr).toContain("message-id requires a positive integer")
+  expect(del.stderr).not.toContain("Not logged in")
+
+  const label = await runCli("saved", "label", "42", "🔥", "--title", "TooLongLabelTitle")
+  expect(label.exitCode).toBe(1)
+  expect(label.stderr).toContain("at most 12 characters")
+  expect(label.stderr).not.toContain("Not logged in")
+})
+
 test("shows transfer and response-bridge options in CLI help", async () => {
   const { exitCode, stdout } = await runCli()
 
@@ -126,6 +138,9 @@ test("shows transfer and response-bridge options in CLI help", async () => {
   expect(stdout).toContain("--confirm-to <id>")
   expect(stdout).toContain("file download <peer> <message-id>")
   expect(stdout).toContain("--confirm-from <id>")
+  expect(stdout).toContain("saved delete <message-id>")
+  expect(stdout).toContain("saved label <message-id> <tag>")
+  expect(stdout).toContain("saved labels")
   expect(stdout).toContain("ask <question>")
   expect(stdout).toContain("--option <value>=<label>")
   expect(stdout).toContain("hook permission")

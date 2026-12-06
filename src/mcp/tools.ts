@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url"
 import { McpServer, type CallToolResult, type ToolAnnotations } from "@modelcontextprotocol/server"
 import * as z from "zod/v4"
 import { bunArgv, PACKAGE_ROOT, runProcess } from "../../pi/runner"
+import { validateLabelTitle, validateTagInput } from "../saved"
 import { assertNotSecret } from "../secret-path"
 
 /** Runs one CLI invocation and returns its sanitized stdout. */
@@ -41,6 +42,46 @@ const send = (title: string): ToolAnnotations => ({ ...write(title), destructive
 const noLeadingDash = (text: string) => {
   if (text.trimStart().startsWith("-")) throw new Error("Text cannot start with '-'.")
   return text
+}
+
+const buildSavedLabelArgv = (p: {
+  readonly action?: "add" | "replace" | "remove" | "clear" | "rename" | "unname" | undefined
+  readonly messageId?: number | undefined
+  readonly tag?: string | undefined
+  readonly title?: string | undefined
+}): string[] => {
+  const action = p.action ?? "add"
+  if (action === "rename") {
+    if (p.messageId !== undefined) throw new Error("messageId cannot be used with action 'rename'.")
+    if (p.tag === undefined) throw new Error("tag is required for action 'rename'.")
+    if (p.title === undefined) throw new Error("title is required for action 'rename'.")
+    return ["saved", "labels", "rename", validateTagInput(p.tag), validateLabelTitle(p.title)]
+  }
+  if (action === "unname") {
+    if (p.messageId !== undefined) throw new Error("messageId cannot be used with action 'unname'.")
+    if (p.tag === undefined) throw new Error("tag is required for action 'unname'.")
+    if (p.title !== undefined) throw new Error("title cannot be used with action 'unname'.")
+    return ["saved", "labels", "unname", validateTagInput(p.tag)]
+  }
+  if (p.messageId === undefined) throw new Error(`messageId is required for action '${action}'.`)
+  if (action === "clear") {
+    if (p.tag !== undefined || p.title !== undefined) throw new Error("tag and title cannot be used with action 'clear'.")
+    return ["saved", "label", String(p.messageId), "--clear"]
+  }
+  if (p.tag === undefined) throw new Error(`tag is required for action '${action}'.`)
+  const tag = validateTagInput(p.tag)
+  if (action === "remove") {
+    if (p.title !== undefined) throw new Error("title cannot be used with action 'remove'.")
+    return ["saved", "label", String(p.messageId), "--remove", tag]
+  }
+  return [
+    "saved",
+    "label",
+    String(p.messageId),
+    tag,
+    ...(p.title === undefined ? [] : ["--title", validateLabelTitle(p.title)]),
+    ...(action === "replace" ? ["--replace"] : []),
+  ]
 }
 
 const toResult = async (run: () => Promise<string>): Promise<CallToolResult> => {
@@ -104,6 +145,30 @@ export const buildServer = (run: CliRunner = cliRunner, options: ServerOptions =
     inputSchema: z.object({ recipientId, messageId, message: z.string().min(1).max(4096) }).strict(),
     annotations: send("Reply on Telegram"),
   }, async (p, ctx) => toResult(() => run(["reply", p.recipientId, String(p.messageId), p.message], ctx.mcpReq.signal, 60_000)))
+
+  server.registerTool("buddytg_saved_delete", {
+    description: "Delete one or more messages from Saved Messages only. Verifies every ID belongs to Saved Messages before deleting anything.",
+    inputSchema: z.object({
+      messageIds: z.array(messageId).min(1).max(100).describe("One or more message IDs from Saved Messages"),
+    }).strict(),
+    annotations: send("Delete Saved Messages"),
+  }, async (p, ctx) => toResult(() => run(["saved", "delete", ...p.messageIds.map(String)], ctx.mcpReq.signal, 60_000)))
+
+  server.registerTool("buddytg_saved_label", {
+    description: "Add, replace, remove, or clear labels on a Saved Message, or rename/unname a Saved Messages label tag globally.",
+    inputSchema: z.object({
+      action: z.enum(["add", "replace", "remove", "clear", "rename", "unname"]).optional().describe("Default 'add'. 'add'/'replace'/'remove'/'clear' edit tags on messageId; 'rename'/'unname' set or clear a tag's label title globally."),
+      messageId: messageId.optional().describe("Saved Message ID (required for add, replace, remove, clear)"),
+      tag: z.string().min(1).max(64).optional().describe("Reaction emoji (e.g. '🔥'), custom:<document-id>, or existing label title from buddytg_saved_labels"),
+      title: z.string().min(1).max(12).optional().describe("Custom label name (max 12 characters). Optional for add/replace; required for rename."),
+    }).strict(),
+    annotations: write("Label Saved Message"),
+  }, async (p, ctx) => toResult(() => run(buildSavedLabelArgv(p), ctx.mcpReq.signal, 60_000)))
+
+  server.registerTool("buddytg_saved_labels", {
+    description: "List Saved Messages label tags with their emoji or custom ID, optional label title, and message count.",
+    annotations: read("Saved Messages labels"),
+  }, async (ctx) => toResult(() => run(["saved", "labels"], ctx.mcpReq.signal, 60_000)))
 
   if (options.readMessages) {
     server.registerTool("buddytg_history", {

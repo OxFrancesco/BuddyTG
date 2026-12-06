@@ -1,6 +1,7 @@
 import type { Dialog, Message, Peer } from "@mtcute/core"
 import { Console, Effect } from "effect"
 import { resolveSendTarget } from "./peer-target"
+import { savedMessageTags } from "./saved"
 import { makeAuthedClient, saveSession, TelegramError, tg } from "./telegram"
 
 /**
@@ -130,6 +131,7 @@ export const messageRecord = (
   const maxTextChars = options.maxTextChars ?? MAX_TEXT_CHARS
   const media = message.media?.type
   const text = message.text
+  const tags = savedMessageTags(message)
   const record: Record<string, unknown> = {
     id: message.id,
     date: message.date.toISOString(),
@@ -141,6 +143,7 @@ export const messageRecord = (
     ...(message.editDate ? { edited: true } : {}),
     ...(message.isService ? { service: message.action?.type ?? "unknown" } : {}),
     ...(media ? { media } : {}),
+    ...(tags.length > 0 ? { tags } : {}),
   }
   // Content protection forbids saving or forwarding; handing the text to an agent is both.
   if (message.isContentProtected) return { ...record, contentProtected: true }

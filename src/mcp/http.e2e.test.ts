@@ -217,13 +217,43 @@ test("the owner logs in with Telegram, then lists and calls tools over 2026-07-2
   const second = connect(provider)
   await second.open()
   const { tools } = await second.client.listTools()
-  expect(tools.map((t) => t.name)).toEqual(["buddytg_whoami", "buddytg_chats", "buddytg_send", "buddytg_reply", "buddytg_notify", "buddytg_ask"])
+  expect(tools.map((t) => t.name)).toEqual([
+    "buddytg_whoami",
+    "buddytg_chats",
+    "buddytg_send",
+    "buddytg_reply",
+    "buddytg_saved_delete",
+    "buddytg_saved_label",
+    "buddytg_saved_labels",
+    "buddytg_notify",
+    "buddytg_ask",
+  ])
 
   const whoami = await second.client.callTool({ name: "buddytg_whoami", arguments: {} })
   expect(whoami.content).toEqual([{ type: "text", text: `Francesco Oddo (@Francesco_Oddo, id ${OWNER})` }])
   const sent = await second.client.callTool({ name: "buddytg_send", arguments: { recipientId: OWNER, message: "--not a flag" } })
   expect(sent.isError).toBeFalsy()
   expect(cliCalls.at(-1)).toEqual(["send", OWNER, "--not a flag"])
+
+  const labeled = await second.client.callTool({
+    name: "buddytg_saved_label",
+    arguments: { messageId: 12, tag: "🔥", title: "Work" },
+  })
+  expect(labeled.isError).toBeFalsy()
+  expect(cliCalls.at(-1)).toEqual(["saved", "label", "12", "🔥", "--title", "Work"])
+
+  const deleted = await second.client.callTool({
+    name: "buddytg_saved_delete",
+    arguments: { messageIds: [12, 13] },
+  })
+  expect(deleted.isError).toBeFalsy()
+  expect(cliCalls.at(-1)).toEqual(["saved", "delete", "12", "13"])
+
+  const badLabel = await second.client.callTool({
+    name: "buddytg_saved_label",
+    arguments: { action: "clear", messageId: 12, tag: "🔥" },
+  })
+  expect(badLabel.isError).toBe(true)
   await second.client.close()
 })
 
@@ -250,7 +280,18 @@ test("message history, search and unread are only exposed with --allow-read", as
   try {
     const open = await signIn()
     expect((await open.listTools()).tools.map((t) => t.name)).toEqual([
-      "buddytg_whoami", "buddytg_chats", "buddytg_send", "buddytg_reply", "buddytg_history", "buddytg_search", "buddytg_unread", "buddytg_notify", "buddytg_ask",
+      "buddytg_whoami",
+      "buddytg_chats",
+      "buddytg_send",
+      "buddytg_reply",
+      "buddytg_saved_delete",
+      "buddytg_saved_label",
+      "buddytg_saved_labels",
+      "buddytg_history",
+      "buddytg_search",
+      "buddytg_unread",
+      "buddytg_notify",
+      "buddytg_ask",
     ])
     await open.callTool({ name: "buddytg_history", arguments: { chatId: "-1001234", limit: 5, beforeMessageId: 99 } })
     expect(cliCalls.at(-1)).toEqual(["history", "-1001234", "--limit", "5", "--before", "99"])

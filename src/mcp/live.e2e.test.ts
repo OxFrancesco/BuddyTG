@@ -13,10 +13,11 @@ import { fileURLToPath } from "node:url"
 import { UNTRUSTED_HEADER } from "../messages"
 
 const chats = (process.env.BUDDYTG_LIVE_CHATS ?? "").split(",").map((id) => id.trim()).filter(Boolean)
+const liveSaved = process.env.BUDDYTG_LIVE_SAVED === "1"
 const ROOT = fileURLToPath(new URL("../..", import.meta.url))
 const RUN = `buddytg-live-${Date.now().toString(36)}`
 
-type Record = { id: number; text?: string; outgoing?: boolean; replyTo?: number; chat?: { id: number } }
+type Record = { id: number; text?: string; outgoing?: boolean; replyTo?: number; tags?: string[]; chat?: { id: number } }
 
 let client: Client
 
@@ -130,5 +131,93 @@ describe.skipIf(chats.length === 0)("live Telegram over MCP stdio", () => {
     }
     const flag = await call("buddytg_search", { query: "--chat" })
     expect(flag.isError).toBe(true)
+  }, 120_000)
+})
+
+describe.skipIf(!liveSaved)("live Saved Messages delete and label over MCP stdio", () => {
+  let savedClient: Client
+  const savedCall = async (name: string, args: object) => {
+    const result = await savedClient.callTool({ name, arguments: { ...args } })
+    const [first] = result.content as Array<{ type: string; text: string }>
+    return { isError: result.isError === true, text: first?.text ?? "" }
+  }
+  const savedOk = async (name: string, args: object) => {
+    const result = await savedCall(name, args)
+    if (result.isError) throw new Error(`${name} failed: ${result.text}`)
+    return result.text
+  }
+
+  beforeAll(async () => {
+    savedClient = new Client({ name: "buddytg-live-saved-e2e", version: "1.0.0" })
+    await savedClient.connect(new StdioClientTransport({ command: process.execPath, args: ["src/cli.ts", "mcp"], cwd: ROOT, stderr: "ignore" }))
+  })
+  afterAll(() => savedClient?.close())
+
+  test("label, rename, list, unlabel, and delete Saved Messages end to end", async () => {
+    const whoami = await savedOk("buddytg_whoami", {})
+    const selfIdMatch = whoami.match(/id (\d+)/)
+    if (!selfIdMatch) throw new Error(`no user id in whoami: ${whoami}`)
+    const selfId = selfIdMatch[1]!
+
+    const msg1 = sentId(await savedOk("buddytg_send", { recipientId: selfId, message: `${RUN} saved-1` }))
+    const msg2 = sentId(await savedOk("buddytg_send", { recipientId: selfId, message: `${RUN} saved-2` }))
+    let cleaned = false
+    try {
+      // Tag with U+FE0F emoji and assign a label title.
+      const labeled = await savedOk("buddytg_saved_label", { messageId: msg1, tag: "❤️", title: "E2ETest" })
+      expect(labeled).toContain("E2ETest")
+
+      // Listing labels exposes the normalized emoji, title, and count.
+      const listed = (await savedOk("buddytg_saved_labels", {}))
+        .split("\n")
+        .map((line) => JSON.parse(line) as { tag: string; title?: string; count: number })
+      expect(listed.find((t) => t.tag === "❤")).toMatchObject({ tag: "❤", title: "E2ETest", count: expect.any(Number) })
+
+      // Adding a second tag preserves the first.
+      await savedOk("buddytg_saved_label", { messageId: msg1, tag: "🔥" })
+
+      // Tagging by existing label title (case-insensitive) resolves to the heart reaction.
+      await savedOk("buddytg_saved_label", { messageId: msg2, tag: "e2etest" })
+
+      const recent = records(await savedOk("buddytg_history", { chatId: selfId, limit: 10 }))
+      expect(recent.find((r) => r.id === msg1)?.tags?.sort()).toEqual(["❤", "🔥"].sort())
+      expect(recent.find((r) => r.id === msg2)?.tags).toEqual(["❤"])
+
+      // Rename and then unname the tag title globally.
+      await savedOk("buddytg_saved_label", { action: "rename", tag: "E2ETest", title: "Renamed" })
+      const renamedList = (await savedOk("buddytg_saved_labels", {}))
+        .split("\n")
+        .map((line) => JSON.parse(line) as { tag: string; title?: string; count: number })
+      expect(renamedList.find((t) => t.tag === "❤")?.title).toBe("Renamed")
+      await savedOk("buddytg_saved_label", { action: "unname", tag: "Renamed" })
+
+      // Remove one tag, then clear the remaining tag.
+      await savedOk("buddytg_saved_label", { action: "remove", messageId: msg1, tag: "🔥" })
+      const afterRemove = records(await savedOk("buddytg_history", { chatId: selfId, limit: 10 }))
+      expect(afterRemove.find((r) => r.id === msg1)?.tags).toEqual(["❤"])
+
+      await savedOk("buddytg_saved_label", { action: "clear", messageId: msg1 })
+      const afterClear = records(await savedOk("buddytg_history", { chatId: selfId, limit: 10 }))
+      expect(afterClear.find((r) => r.id === msg1)?.tags).toBeUndefined()
+
+      // Deleting with a missing ID fails atomically without deleting the real message.
+      const missing = await savedCall("buddytg_saved_delete", { messageIds: [msg1, msg2 + 500_000] })
+      expect(missing.isError).toBe(true)
+      const stillThere = records(await savedOk("buddytg_history", { chatId: selfId, limit: 10 }))
+      expect(stillThere.some((r) => r.id === msg1)).toBe(true)
+
+      // Deleting both real Saved Messages succeeds and removes them from history.
+      const deleted = await savedOk("buddytg_saved_delete", { messageIds: [msg1, msg2] })
+      expect(deleted).toContain("Deleted 2 saved messages")
+      cleaned = true
+
+      const afterDelete = records(await savedOk("buddytg_history", { chatId: selfId, limit: 10 }))
+      expect(afterDelete.some((r) => r.id === msg1 || r.id === msg2)).toBe(false)
+    } finally {
+      await savedCall("buddytg_saved_label", { action: "unname", tag: "❤️" }).catch(() => {})
+      if (!cleaned) {
+        await savedCall("buddytg_saved_delete", { messageIds: [msg1, msg2] }).catch(() => {})
+      }
+    }
   }, 120_000)
 })
