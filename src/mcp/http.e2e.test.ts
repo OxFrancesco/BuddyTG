@@ -225,6 +225,7 @@ test("the owner logs in with Telegram, then lists and calls tools over 2026-07-2
     "buddytg_saved_delete",
     "buddytg_saved_label",
     "buddytg_saved_labels",
+    "buddytg_saved_archive",
     "buddytg_notify",
     "buddytg_ask",
   ])
@@ -248,6 +249,12 @@ test("the owner logs in with Telegram, then lists and calls tools over 2026-07-2
   })
   expect(deleted.isError).toBeFalsy()
   expect(cliCalls.at(-1)).toEqual(["saved", "delete", "12", "13"])
+
+  const archived = await second.client.callTool({ name: "buddytg_saved_archive", arguments: { domain: "x.com" } })
+  expect(archived.isError).toBeFalsy()
+  expect(cliCalls.at(-1)).toEqual(["saved", "archive", "--domain", "x.com"])
+  const flagDomain = await second.client.callTool({ name: "buddytg_saved_archive", arguments: { domain: "--deleted" } })
+  expect(flagDomain.isError).toBe(true)
 
   const badLabel = await second.client.callTool({
     name: "buddytg_saved_label",
@@ -287,6 +294,8 @@ test("message history, search and unread are only exposed with --allow-read", as
       "buddytg_saved_delete",
       "buddytg_saved_label",
       "buddytg_saved_labels",
+      "buddytg_saved_archive",
+      "buddytg_saved_archived",
       "buddytg_history",
       "buddytg_search",
       "buddytg_unread",
@@ -295,6 +304,8 @@ test("message history, search and unread are only exposed with --allow-read", as
     ])
     await open.callTool({ name: "buddytg_history", arguments: { chatId: "-1001234", limit: 5, beforeMessageId: 99 } })
     expect(cliCalls.at(-1)).toEqual(["history", "-1001234", "--limit", "5", "--before", "99"])
+    await open.callTool({ name: "buddytg_saved_archived", arguments: { domain: "x.com", deletedOnly: true } })
+    expect(cliCalls.at(-1)).toEqual(["saved", "archived", "--domain", "x.com", "--deleted", "--limit", "50"])
     const before = cliCalls.length
     const flag = await open.callTool({ name: "buddytg_search", arguments: { query: "--chat" } })
     expect(flag.isError).toBe(true)

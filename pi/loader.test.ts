@@ -11,6 +11,8 @@ test("native pi loader registers tools and command without Telegram access", asy
     "buddytg_chats",
     "buddytg_history",
     "buddytg_reply",
+    "buddytg_saved_archive",
+    "buddytg_saved_archived",
     "buddytg_saved_delete",
     "buddytg_saved_label",
     "buddytg_saved_labels",

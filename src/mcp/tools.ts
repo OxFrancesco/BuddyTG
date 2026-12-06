@@ -147,7 +147,7 @@ export const buildServer = (run: CliRunner = cliRunner, options: ServerOptions =
   }, async (p, ctx) => toResult(() => run(["reply", p.recipientId, String(p.messageId), p.message], ctx.mcpReq.signal, 60_000)))
 
   server.registerTool("buddytg_saved_delete", {
-    description: "Delete one or more messages from Saved Messages only. Verifies every ID belongs to Saved Messages before deleting anything.",
+    description: "Delete one or more messages from Saved Messages only. Verifies every ID belongs to Saved Messages, then writes a copy to the local archive on the machine running this server, before deleting anything.",
     inputSchema: z.object({
       messageIds: z.array(messageId).min(1).max(100).describe("One or more message IDs from Saved Messages"),
     }).strict(),
@@ -170,7 +170,30 @@ export const buildServer = (run: CliRunner = cliRunner, options: ServerOptions =
     annotations: read("Saved Messages labels"),
   }, async (ctx) => toResult(() => run(["saved", "labels"], ctx.mcpReq.signal, 60_000)))
 
+  server.registerTool("buddytg_saved_archive", {
+    description: "Copy new or changed Saved Messages into the local archive on the machine running this server. Telegram is not changed. Returns only counts and the archive path.",
+    inputSchema: z.object({
+      domain: z.string().min(3).max(253).optional().describe("Only messages with links to this domain, e.g. 'x.com'"),
+    }).strict(),
+    annotations: { ...write("Archive Saved Messages"), idempotentHint: true },
+  }, async (p, ctx) => toResult(() => run(["saved", "archive", ...(p.domain === undefined ? [] : ["--domain", noLeadingDash(p.domain)])], ctx.mcpReq.signal, 10 * 60_000)))
+
   if (options.readMessages) {
+    server.registerTool("buddytg_saved_archived", {
+      description: "List Saved Messages kept in the local archive, newest first, including ones deleted from Telegram. Reads only the archive file on this machine." + UNTRUSTED,
+      inputSchema: z.object({
+        domain: z.string().min(3).max(253).optional().describe("Only messages with links to this domain, e.g. 'x.com'"),
+        deletedOnly: z.boolean().optional().describe("Only messages deleted from Telegram"),
+        limit: z.number().int().min(1).max(200).optional().describe("Default 50"),
+      }).strict(),
+      annotations: { ...read("Archived Saved Messages"), openWorldHint: false },
+    }, async (p, ctx) => toResult(() => run([
+      "saved", "archived",
+      ...(p.domain === undefined ? [] : ["--domain", noLeadingDash(p.domain)]),
+      ...(p.deletedOnly ? ["--deleted"] : []),
+      "--limit", String(p.limit ?? 50),
+    ], ctx.mcpReq.signal, 60_000)))
+
     server.registerTool("buddytg_history", {
       description: "Read recent messages of one chat, oldest first, without marking them read. Page back with beforeMessageId set to the smallest id seen. For whole histories or many chats, run `buddytg export <directory>` in a terminal and read its files instead of paging here." + UNTRUSTED,
       inputSchema: z.object({

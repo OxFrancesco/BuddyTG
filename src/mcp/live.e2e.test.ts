@@ -9,6 +9,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { Client } from "@modelcontextprotocol/client"
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio"
+import { mkdtemp, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { UNTRUSTED_HEADER } from "../messages"
 
@@ -17,7 +20,16 @@ const liveSaved = process.env.BUDDYTG_LIVE_SAVED === "1"
 const ROOT = fileURLToPath(new URL("../..", import.meta.url))
 const RUN = `buddytg-live-${Date.now().toString(36)}`
 
-type Record = { id: number; text?: string; outgoing?: boolean; replyTo?: number; tags?: string[]; chat?: { id: number } }
+type Record = {
+  id: number
+  text?: string
+  outgoing?: boolean
+  replyTo?: number
+  tags?: string[]
+  chat?: { id: number }
+  links?: string[]
+  deletedAt?: string
+}
 
 let client: Client
 
@@ -136,6 +148,7 @@ describe.skipIf(chats.length === 0)("live Telegram over MCP stdio", () => {
 
 describe.skipIf(!liveSaved)("live Saved Messages delete and label over MCP stdio", () => {
   let savedClient: Client
+  let archiveDir: string
   const savedCall = async (name: string, args: object) => {
     const result = await savedClient.callTool({ name, arguments: { ...args } })
     const [first] = result.content as Array<{ type: string; text: string }>
@@ -148,10 +161,20 @@ describe.skipIf(!liveSaved)("live Saved Messages delete and label over MCP stdio
   }
 
   beforeAll(async () => {
+    archiveDir = await mkdtemp(join(tmpdir(), "buddytg-archive-e2e-"))
     savedClient = new Client({ name: "buddytg-live-saved-e2e", version: "1.0.0" })
-    await savedClient.connect(new StdioClientTransport({ command: process.execPath, args: ["src/cli.ts", "mcp"], cwd: ROOT, stderr: "ignore" }))
+    await savedClient.connect(new StdioClientTransport({
+      command: process.execPath,
+      args: ["src/cli.ts", "mcp"],
+      cwd: ROOT,
+      stderr: "ignore",
+      env: { ...process.env, BUDDYTG_ARCHIVE_DIR: join(archiveDir, "archive") } as { [key: string]: string },
+    }))
   })
-  afterAll(() => savedClient?.close())
+  afterAll(async () => {
+    await savedClient?.close()
+    await rm(archiveDir, { recursive: true, force: true })
+  })
 
   test("label, rename, list, unlabel, and delete Saved Messages end to end", async () => {
     const whoami = await savedOk("buddytg_whoami", {})
@@ -160,7 +183,8 @@ describe.skipIf(!liveSaved)("live Saved Messages delete and label over MCP stdio
     const selfId = selfIdMatch[1]!
 
     const msg1 = sentId(await savedOk("buddytg_send", { recipientId: selfId, message: `${RUN} saved-1` }))
-    const msg2 = sentId(await savedOk("buddytg_send", { recipientId: selfId, message: `${RUN} saved-2` }))
+    const link = `https://x.com/buddytg/status/${Date.now()}`
+    const msg2 = sentId(await savedOk("buddytg_send", { recipientId: selfId, message: `${RUN} saved-2 ${link}` }))
     let cleaned = false
     try {
       // Tag with U+FE0F emoji and assign a label title.
@@ -200,6 +224,13 @@ describe.skipIf(!liveSaved)("live Saved Messages delete and label over MCP stdio
       const afterClear = records(await savedOk("buddytg_history", { chatId: selfId, limit: 10 }))
       expect(afterClear.find((r) => r.id === msg1)?.tags).toBeUndefined()
 
+      // Archiving by domain copies only the message with an x.com link, and a second run copies nothing.
+      expect(await savedOk("buddytg_saved_archive", { domain: "x.com" })).toContain("with x.com links")
+      expect(await savedOk("buddytg_saved_archive", { domain: "x.com" })).toStartWith("Archived 0 saved messages")
+      const byDomain = records(await savedOk("buddytg_saved_archived", { domain: "x.com" }))
+      expect(byDomain.find((r) => r.id === msg2)).toMatchObject({ links: expect.arrayContaining([link]) })
+      expect(byDomain.some((r) => r.id === msg1)).toBe(false)
+
       // Deleting with a missing ID fails atomically without deleting the real message.
       const missing = await savedCall("buddytg_saved_delete", { messageIds: [msg1, msg2 + 500_000] })
       expect(missing.isError).toBe(true)
@@ -213,6 +244,11 @@ describe.skipIf(!liveSaved)("live Saved Messages delete and label over MCP stdio
 
       const afterDelete = records(await savedOk("buddytg_history", { chatId: selfId, limit: 10 }))
       expect(afterDelete.some((r) => r.id === msg1 || r.id === msg2)).toBe(false)
+
+      // Both deleted messages, text included, survive in the local archive.
+      const kept = records(await savedOk("buddytg_saved_archived", { deletedOnly: true }))
+      expect(kept.find((r) => r.id === msg1)).toMatchObject({ text: `${RUN} saved-1`, deletedAt: expect.any(String) })
+      expect(kept.find((r) => r.id === msg2)).toMatchObject({ text: `${RUN} saved-2 ${link}`, deletedAt: expect.any(String) })
     } finally {
       await savedCall("buddytg_saved_label", { action: "unname", tag: "❤️" }).catch(() => {})
       if (!cleaned) {

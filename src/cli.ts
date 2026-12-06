@@ -88,7 +88,13 @@ Usage:
   buddytg bookmarks [file]       Export all Saved Messages to a new markdown file (default: saved-messages.md)
      --download-media       Also download media files next to the export
   buddytg saved delete <message-id> [message-id...]
-                                 Delete one or more messages from Saved Messages only
+                                 Delete one or more messages from Saved Messages only (a copy is archived first)
+  buddytg saved archive          Copy new or changed Saved Messages into the local archive
+     --domain <domain>      Only messages with links to this domain (e.g. x.com)
+  buddytg saved archived         List archived Saved Messages, newest first, from this machine only
+     --domain <domain>      Only messages with links to this domain
+     --deleted              Only messages deleted from Telegram
+     --limit <n>            Max records (default: 50, max: 1000)
   buddytg saved label <message-id> <tag>
                                  Add a label tag to a Saved Message (emoji, custom:<id>, or existing label name)
      --title <name>         Also set or update the tag's label name (max 12 chars)

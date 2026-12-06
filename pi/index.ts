@@ -90,7 +90,7 @@ export function registerBuddyTG(pi: Pick<ExtensionAPI, "registerTool" | "registe
     },
   })
   pi.registerTool({
-    name: "buddytg_saved_delete", label: "BuddyTG delete saved", description: "Delete one or more messages from Saved Messages only. Verifies every ID belongs to Saved Messages before deleting anything. Output capped at 24 KiB.",
+    name: "buddytg_saved_delete", label: "BuddyTG delete saved", description: "Delete one or more messages from Saved Messages only. Verifies every ID belongs to Saved Messages, then writes a copy to the local archive, before deleting anything. Output capped at 24 KiB.",
     parameters: Type.Object({ messageIds: Type.Array(messageId, { minItems: 1, maxItems: 100 }) }),
     async execute(_id, p, signal) {
       return result(await run(["saved", "delete", ...p.messageIds.map(String)], signal))
@@ -144,6 +144,31 @@ export function registerBuddyTG(pi: Pick<ExtensionAPI, "registerTool" | "registe
     },
   })
   pi.registerTool({
+    name: "buddytg_saved_archive", label: "BuddyTG archive saved", description: "Copy new or changed Saved Messages into the local archive on this machine. Telegram is not changed. Output capped at 24 KiB.",
+    parameters: Type.Object({ domain: Type.Optional(Type.String({ minLength: 3, maxLength: 253 })) }),
+    async execute(_id, p, signal) {
+      if (p.domain?.trimStart().startsWith("-")) throw new Error("Domain cannot start with a CLI option prefix.")
+      return result(await run(["saved", "archive", ...(p.domain === undefined ? [] : ["--domain", p.domain])], signal, 10 * 60_000))
+    },
+  })
+  pi.registerTool({
+    name: "buddytg_saved_archived", label: "BuddyTG archived saved", description: "List Saved Messages kept in the local archive, newest first, including ones deleted from Telegram." + UNTRUSTED + " Output capped at 24 KiB.",
+    parameters: Type.Object({
+      domain: Type.Optional(Type.String({ minLength: 3, maxLength: 253 })),
+      deletedOnly: Type.Optional(Type.Boolean()),
+      limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 200 })),
+    }),
+    async execute(_id, p, signal) {
+      if (p.domain?.trimStart().startsWith("-")) throw new Error("Domain cannot start with a CLI option prefix.")
+      return result(await run([
+        "saved", "archived",
+        ...(p.domain === undefined ? [] : ["--domain", p.domain]),
+        ...(p.deletedOnly ? ["--deleted"] : []),
+        "--limit", String(p.limit ?? 50),
+      ], signal))
+    },
+  })
+  pi.registerTool({
     name: "buddytg_send_file", label: "BuddyTG send file", description: "Upload one local regular file as an exact-byte document to a verified numeric Telegram ID. The user approves each upload in Telegram before any bytes are sent. BuddyTG's secret store is refused. BUDDYTG_CONFIRM_SENDS=1 additionally confirms path, size, recipient and caption in the pi UI. CLI verifies recipient before upload. Output capped at 24 KiB." + SEND_LIMITS,
     parameters: Type.Object({ recipientId: id, path: Type.String({ minLength: 1, maxLength: 4096 }), caption: Type.Optional(Type.String({ maxLength: 1024 })) }),
     async execute(_id, p, signal, _update, ctx) {
@@ -172,7 +197,7 @@ export function registerBuddyTG(pi: Pick<ExtensionAPI, "registerTool" | "registe
         catch { ctx.ui.notify("BuddyTG account check failed. Run bun run buddytg whoami in the BuddyTG directory.", "error") }
         return
       }
-      ctx.ui.notify("BuddyTG tools: buddytg_whoami, buddytg_chats, buddytg_history, buddytg_search, buddytg_unread, buddytg_send, buddytg_reply, buddytg_saved_delete, buddytg_saved_label, buddytg_saved_labels, buddytg_send_file. Message sends are auto-approved by default, including headless modes. File uploads always need approval in Telegram before bytes are sent, and BuddyTG's secret store is refused. BUDDYTG_CONFIRM_SENDS=1 additionally confirms sends in the pi UI. /buddytg login opens private QR login; logout requires confirmation; refresh checks the account; status shows the last check. Exports, downloads and bot setup remain in the standalone CLI." + SEND_LIMITS, "info")
+      ctx.ui.notify("BuddyTG tools: buddytg_whoami, buddytg_chats, buddytg_history, buddytg_search, buddytg_unread, buddytg_send, buddytg_reply, buddytg_saved_delete, buddytg_saved_label, buddytg_saved_labels, buddytg_saved_archive, buddytg_saved_archived, buddytg_send_file. Message sends are auto-approved by default, including headless modes. File uploads always need approval in Telegram before bytes are sent, and BuddyTG's secret store is refused. BUDDYTG_CONFIRM_SENDS=1 additionally confirms sends in the pi UI. /buddytg login opens private QR login; logout requires confirmation; refresh checks the account; status shows the last check. Exports, downloads and bot setup remain in the standalone CLI." + SEND_LIMITS, "info")
     },
   })
 }

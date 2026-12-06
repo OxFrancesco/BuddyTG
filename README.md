@@ -16,7 +16,7 @@ BuddyTG uses [mtcute](https://mtcute.dev) for MTProto, [Effect](https://effect.w
 - Export the full history of every chat to JSON lines files through Telegram's data export session
 - Sign in with a QR code or phone number
 - Export Saved Messages to Markdown, preserving rich text, tags, forwards, and reply links
-- Label, rename, list, and delete messages in Saved Messages
+- Label, rename, list, and delete messages in Saved Messages, with a local archive that keeps a copy of everything deleted
 - Optionally download media alongside an export
 - Send Telegram push notifications through your own bot, with HTML, MarkdownV2, and silent delivery support
 - Ask a correlated free-text or multiple-choice question and wait for the Telegram response
@@ -267,7 +267,21 @@ bun run buddytg saved labels rename 🔥 Urgent
 bun run buddytg saved labels unname 🔥
 ```
 
-`saved delete` checks that every ID belongs to Saved Messages before deleting anything. If any ID is missing or belongs to another chat, it stops without deleting. Saved Messages tags use Telegram's reaction tags under the hood (Telegram Premium). `history me` also includes a `tags` array on labeled Saved Messages.
+`saved delete` checks that every ID belongs to Saved Messages before deleting anything. If any ID is missing or belongs to another chat, it stops without deleting. Telegram has no undo, so it then writes a copy of each message to the local archive, and deletes nothing if that write fails. Saved Messages tags use Telegram's reaction tags under the hood (Telegram Premium). `history me` also includes a `tags` array on labeled Saved Messages.
+
+### Keep a local archive of Saved Messages
+
+```bash
+# Copy new or changed Saved Messages to this machine, all of them or only those linking to a domain
+bun run buddytg saved archive
+bun run buddytg saved archive --domain x.com
+
+# Read the archive without contacting Telegram, including messages deleted from Telegram
+bun run buddytg saved archived --domain x.com
+bun run buddytg saved archived --deleted --limit 200
+```
+
+The archive is one append-only JSON Lines file, `saved-messages.jsonl`, in `$XDG_DATA_HOME/buddytg/archive` (default `~/.local/share/buddytg/archive`). Set `BUDDYTG_ARCHIVE_DIR` to use another directory. Each line is a snapshot of one message with its text, every link (plain, hidden behind text, and the link preview), media type, tags, and `deletedAt` once deleted; the newest line for an ID wins. The directory is private (`0700`) and the file `0600`. Over MCP, `buddytg_saved_archive` is always available and `buddytg_saved_archived` follows the same `--allow-read` rule as history.
 
 ### Configure bot notifications
 

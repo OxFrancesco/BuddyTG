@@ -1,6 +1,15 @@
 import type { TelegramClient } from "@mtcute/bun"
 import { Long, type Message, type tl } from "@mtcute/core"
 import { Console, Effect } from "effect"
+import {
+  appendArchive,
+  archiveDirectory,
+  archiveRecord,
+  parseArchiveArgs,
+  parseArchivedArgs,
+  runArchiveCommand,
+  type ArchiveCommand,
+} from "./archive"
 import { escapeTerminalText } from "./file-transfer"
 import { parsePositive, parseTokens, safeJson } from "./messages"
 import { makeAuthedClient, saveSession, TelegramError, tg } from "./telegram"
@@ -25,6 +34,7 @@ export type SavedCommand =
   | { readonly action: "labels"; readonly mode: "list" }
   | { readonly action: "labels"; readonly mode: "rename"; readonly tag: string; readonly title: string }
   | { readonly action: "labels"; readonly mode: "unname"; readonly tag: string }
+  | ArchiveCommand
 
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/
 const CUSTOM_EMOJI_PREFIX = "custom:"
@@ -196,8 +206,10 @@ export const parseSavedCommand = (tokens: readonly string[]): SavedCommand => {
   if (sub === "delete") return parseSavedDeleteArgs(rest)
   if (sub === "label") return parseSavedLabelArgs(rest)
   if (sub === "labels") return parseSavedLabelsArgs(rest)
+  if (sub === "archive") return parseArchiveArgs(rest)
+  if (sub === "archived") return parseArchivedArgs(rest)
   throw new Error(
-    "Usage: buddytg saved <delete|label|labels> ... (run `buddytg` for full usage)",
+    "Usage: buddytg saved <delete|label|labels|archive|archived> ... (run `buddytg` for full usage)",
   )
 }
 
@@ -292,12 +304,18 @@ export const deleteSavedMessages = Effect.fn("deleteSavedMessages")(function* (
   options: Extract<SavedCommand, { action: "delete" }>,
 ) {
   const client = yield* makeAuthedClient
-  yield* fetchOwnedSavedMessages(client, options.messageIds)
+  const messages = yield* fetchOwnedSavedMessages(client, options.messageIds)
+  // Telegram has no undo, so the local copy is written before anything is deleted.
+  const now = new Date()
+  const archive = yield* appendArchive(
+    archiveDirectory(),
+    messages.map((message) => archiveRecord(message, now, now)),
+  )
   yield* tg(() => client.deleteMessagesById("me", [...options.messageIds]))
   yield* saveSession(client)
   const count = options.messageIds.length
   yield* Console.log(
-    `Deleted ${count} saved message${count === 1 ? "" : "s"} (${options.messageIds.join(", ")}).`,
+    `Deleted ${count} saved message${count === 1 ? "" : "s"} (${options.messageIds.join(", ")}). A copy is kept in ${escapeTerminalText(archive)}.`,
   )
 }, Effect.scoped)
 
@@ -440,5 +458,8 @@ export const runSavedCommand = (command: SavedCommand) => {
       return labelSavedMessage(command)
     case "labels":
       return manageSavedLabels(command)
+    case "archive":
+    case "archived":
+      return runArchiveCommand(command)
   }
 }

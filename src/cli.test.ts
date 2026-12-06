@@ -141,6 +141,7 @@ test("shows transfer and response-bridge options in CLI help", async () => {
   expect(stdout).toContain("saved delete <message-id>")
   expect(stdout).toContain("saved label <message-id> <tag>")
   expect(stdout).toContain("saved labels")
+  expect(stdout).toContain("saved archive")
   expect(stdout).toContain("ask <question>")
   expect(stdout).toContain("--option <value>=<label>")
   expect(stdout).toContain("hook permission")
