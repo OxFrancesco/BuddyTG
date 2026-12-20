@@ -41,6 +41,12 @@ export interface ReplyOptions {
   readonly message: string
 }
 
+export interface PinOptions {
+  readonly peer: string
+  readonly messageId: number
+  readonly unpin: boolean
+}
+
 export const parsePositive = (flag: string, value: string | undefined, max: number) => {
   if (value === undefined || !/^[1-9][0-9]*$/.test(value)) throw new Error(`${flag} requires a positive integer`)
   const number = Number(value)
@@ -107,6 +113,15 @@ export const parseReplyArgs = (tokens: readonly string[]): ReplyOptions => {
     throw new Error("Usage: buddytg reply <peer> <message-id> <message>")
   }
   return { peer, messageId: parsePositive("message-id", rawId, 2 ** 31 - 1), message: words.join(" ") }
+}
+
+export const parsePinArgs = (tokens: readonly string[]): PinOptions => {
+  const { values, positional } = parseTokens(tokens, new Set(), new Set(["--unpin"]))
+  const [peer, rawId] = positional
+  if (peer === undefined || rawId === undefined || positional.length > 2) {
+    throw new Error("Usage: buddytg pin <peer> <message-id> [--unpin]")
+  }
+  return { peer, messageId: parsePositive("message-id", rawId, 2 ** 31 - 1), unpin: values.has("--unpin") }
 }
 
 /**
@@ -226,4 +241,18 @@ export const reply = Effect.fn("reply")(function* (options: ReplyOptions) {
   const sent = yield* tg(() => client.sendText(peer, options.message, { replyTo: target.id }))
   yield* saveSession(client)
   yield* Console.log(`Sent reply to message ${options.messageId} (message id ${sent.id}).`)
+}, Effect.scoped)
+
+/** Pins silently: no notification goes to the chat, and in private chats only for this account. */
+export const pin = Effect.fn("pin")(function* (options: PinOptions) {
+  const client = yield* makeAuthedClient
+  const peer = yield* tg(() => resolveSendTarget(client, options.peer))
+  const [target] = yield* tg(() => client.getMessages(peer, options.messageId))
+  if (!target) {
+    return yield* new TelegramError({ message: `Message ${options.messageId} not found in that chat. Nothing changed.` })
+  }
+  if (options.unpin) yield* tg(() => client.unpinMessage({ chatId: peer, message: target.id }))
+  else yield* tg(() => client.pinMessage({ chatId: peer, message: target.id, notify: false, bothSides: false }))
+  yield* saveSession(client)
+  yield* Console.log(`${options.unpin ? "Unpinned" : "Pinned"} message ${options.messageId}.`)
 }, Effect.scoped)

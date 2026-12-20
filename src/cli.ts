@@ -19,7 +19,7 @@ import {
 import { collectChatRows, parseChatsArgs, type ChatsOptions } from "./chats"
 import { downloadFileCommand, sendFileCommand } from "./file-commands"
 import { escapeTerminalText, parseFileCommand } from "./file-transfer"
-import { history, parseHistoryArgs, parseReplyArgs, parseSearchArgs, parseUnreadArgs, reply, search, unread } from "./messages"
+import { history, parseHistoryArgs, parsePinArgs, parseReplyArgs, parseSearchArgs, parseUnreadArgs, pin, reply, search, unread } from "./messages"
 import { Keychain } from "./keychain"
 import { KC_LOGIN_CLIENT_ID, KC_LOGIN_CLIENT_SECRET, KC_MCP_SECRET, runHttp, runStdio } from "./mcp/serve"
 import { resolveSendTarget } from "./peer-target"
@@ -57,6 +57,9 @@ Usage:
                                  chat/group ID from \`buddytg chats\`, or t.me link)
   buddytg reply <peer> <message-id> <message>
                                  Reply to one message (fails if it no longer exists)
+  buddytg pin <peer> <message-id>
+                                 Pin one message without notifying the chat
+     --unpin                Unpin it instead
   buddytg history <peer>         Print recent messages as JSON lines, oldest first
      --limit <n>            Messages to read (default: 20; max: 100)
      --before <message-id>  Only messages older than this one, for paging
@@ -459,6 +462,8 @@ const command = (): Effect.Effect<unknown, unknown, Keychain> => {
       break
     case "reply":
       return parseArgs(() => parseReplyArgs(rest)).pipe(Effect.flatMap(reply))
+    case "pin":
+      return parseArgs(() => parsePinArgs(rest)).pipe(Effect.flatMap(pin))
     case "history":
       return parseArgs(() => parseHistoryArgs(rest)).pipe(Effect.flatMap(history))
     case "search":

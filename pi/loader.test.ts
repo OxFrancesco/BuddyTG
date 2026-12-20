@@ -10,6 +10,7 @@ test("native pi loader registers tools and command without Telegram access", asy
   expect([...extension!.tools.keys()].sort()).toEqual([
     "buddytg_chats",
     "buddytg_history",
+    "buddytg_pin",
     "buddytg_reply",
     "buddytg_saved_archive",
     "buddytg_saved_archived",

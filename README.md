@@ -187,6 +187,10 @@ bun run buddytg unread --skip-archived
 
 # Reply to message 4120 in that chat
 bun run buddytg reply -1001234567890 4120 "On it"
+
+# Pin message 4120 without notifying the chat, or unpin it
+bun run buddytg pin me 4120
+bun run buddytg pin me 4120 --unpin
 ```
 
 `history`, `search` and `unread` print a header line, then one JSON object per message or chat.
@@ -197,6 +201,9 @@ characters are cut, with `truncatedFrom` giving the full length.
 
 `reply` checks that the message exists in that chat first. Telegram would otherwise post a reply to
 a missing ID as an ordinary message.
+
+`pin` also checks that the message exists first. It never notifies the chat, and in private chats and
+Saved Messages it pins for your account only. The MCP tool is `buddytg_pin`.
 
 ### Export chat history
 
@@ -420,6 +427,7 @@ does one thing and exits, so nothing carries over between requests.
 | `buddytg_chats` | Lists or searches dialogs and their numeric IDs |
 | `buddytg_send` | Sends text to a numeric ID |
 | `buddytg_reply` | Replies to one message ID; sends nothing if that message is gone |
+| `buddytg_pin` | Pins or unpins one message ID without notifying the chat; changes nothing if that message is gone |
 | `buddytg_saved_delete` | Deletes one or more messages from Saved Messages only |
 | `buddytg_saved_label` | Adds, replaces, removes, or clears labels on a Saved Message, or renames/unnames a label tag |
 | `buddytg_saved_labels` | Lists Saved Messages label tags with their titles and counts |

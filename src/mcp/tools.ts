@@ -146,6 +146,12 @@ export const buildServer = (run: CliRunner = cliRunner, options: ServerOptions =
     annotations: send("Reply on Telegram"),
   }, async (p, ctx) => toResult(() => run(["reply", p.recipientId, String(p.messageId), p.message], ctx.mcpReq.signal, 60_000)))
 
+  server.registerTool("buddytg_pin", {
+    description: "Pin or unpin one message by chat ID and message ID, without notifying the chat. In private chats and Saved Messages it pins for this account only. Fails without changing anything if that message no longer exists.",
+    inputSchema: z.object({ recipientId, messageId, unpin: z.boolean().optional().describe("Unpin instead of pin") }).strict(),
+    annotations: send("Pin Telegram message"),
+  }, async (p, ctx) => toResult(() => run(["pin", p.recipientId, String(p.messageId), ...(p.unpin ? ["--unpin"] : [])], ctx.mcpReq.signal, 60_000)))
+
   server.registerTool("buddytg_saved_delete", {
     description: "Delete one or more messages from Saved Messages only. Verifies every ID belongs to Saved Messages, then writes a copy to the local archive on the machine running this server, before deleting anything.",
     inputSchema: z.object({
