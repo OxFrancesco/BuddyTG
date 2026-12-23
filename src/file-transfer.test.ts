@@ -41,6 +41,12 @@ const privateTemporaryFiles = async (directory: string) =>
   )
 
 describe("parseFileCommand", () => {
+  test("posts a file in a topic, and refuses what is no message id", () => {
+    expect(parseFileCommand(["send", "-1001", "a.mp4", "--reply-to", "2056"])).toMatchObject({ peer: "-1001", replyTo: 2056 })
+    for (const wrong of ["0", "-3", "1.5", "topic"])
+      expect(() => parseFileCommand(["send", "-1001", "a.mp4", "--reply-to", wrong])).toThrow("message id")
+  })
+
   test("parses an explicitly confirmed file send", () => {
     expect(
       parseFileCommand([

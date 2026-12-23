@@ -197,6 +197,7 @@ export const sendFileCommand = Effect.fn("sendFileCommand")(function* (options: 
       `  Telegram name: ${escapeTerminalText(telegramName)}`,
       `  Size: ${formatBytes(source.size)} (${source.size} bytes)`,
       `  Mode: ${mode}`,
+      ...(options.replyTo === undefined ? [] : [`  Reply to: message ${options.replyTo}`]),
       `  Caption: ${options.caption === undefined ? "(none)" : escapeTerminalText(JSON.stringify(options.caption))}`,
     ].join("\n"),
   )
@@ -235,6 +236,7 @@ export const sendFileCommand = Effect.fn("sendFileCommand")(function* (options: 
       const sent = await client.sendMedia(resolved, media, {
         abortSignal: signal,
         progressCallback: progress.update,
+        ...(options.replyTo === undefined ? {} : { replyTo: options.replyTo }),
       })
       progress.finish(source.size)
       return sent

@@ -119,6 +119,9 @@ resolved manifest and exits without uploading. Re-run with the ID it printed:
 bun run buddytg file send @username archive.zip --confirm-to 123456789
 ```
 
+`--reply-to <message-id>` replies to a message. In a group with topics, a topic's id (its first message) posts the file in
+that topic.
+
 `--confirm-telegram` asks for the approval in Telegram instead: your bot sends the resolved recipient
 and the file details with **Send file** and **Don't send** buttons. The MCP `buddytg_send_file` tool
 always uses it.

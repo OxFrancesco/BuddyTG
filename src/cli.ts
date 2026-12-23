@@ -76,6 +76,7 @@ Usage:
   buddytg file send <peer> <path>  Send one local file after exact recipient confirmation
      --caption <text>        Add a caption
      --as <document|photo>   Preserve exact bytes (default), or send a validated native photo
+     --reply-to <message-id> Reply to a message, or post in a topic (a topic's id is its first message)
      --confirm-to <id>       Non-interactive confirmation; must match the resolved recipient ID
      --confirm-telegram      Ask for approval in Telegram (via your bot) instead of the terminal
   buddytg file download <peer> <message-id> --to <directory>

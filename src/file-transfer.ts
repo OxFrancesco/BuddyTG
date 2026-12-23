@@ -13,6 +13,8 @@ export type FileSendCommand = {
   readonly confirmTo?: number
   /** Ask the owner in Telegram (via the BuddyTG bot) instead of at the terminal. */
   readonly confirmTelegram?: boolean
+  /** The message to reply to; a topic's id (its first message) posts in that topic. */
+  readonly replyTo?: number
 }
 
 export type FileDownloadCommand = {
@@ -491,6 +493,7 @@ const parseSendCommand = (args: readonly string[]): FileSendCommand => {
   let mediaType: "document" | "photo" = "document"
   let confirmTo: number | undefined
   let confirmTelegram = false
+  let replyTo: number | undefined
 
   for (let index = 1; index < args.length; index += 1) {
     const arg = args[index]!
@@ -527,6 +530,17 @@ const parseSendCommand = (args: readonly string[]): FileSendCommand => {
         index += 1
         break
       }
+      case "--reply-to": {
+        if (seenOptions.has(arg)) throw new Error(`${arg} may only be provided once`)
+        seenOptions.add(arg)
+        const value = Number(optionValue(args, index, arg))
+        if (!Number.isInteger(value) || value < 1 || value > 2_147_483_647) {
+          throw new Error("--reply-to must be a message id")
+        }
+        replyTo = value
+        index += 1
+        break
+      }
       case "--confirm-telegram": {
         if (seenOptions.has(arg)) throw new Error(`${arg} may only be provided once`)
         seenOptions.add(arg)
@@ -553,6 +567,7 @@ const parseSendCommand = (args: readonly string[]): FileSendCommand => {
     mediaType,
     ...(confirmTo === undefined ? {} : { confirmTo }),
     ...(confirmTelegram ? { confirmTelegram } : {}),
+    ...(replyTo === undefined ? {} : { replyTo }),
   }
 }
 
