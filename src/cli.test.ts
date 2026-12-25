@@ -130,6 +130,15 @@ test("rejects invalid saved command arguments before authentication", async () =
   expect(label.stderr).not.toContain("Not logged in")
 })
 
+test("prints help on stdout for --help, also after a file command", async () => {
+  for (const args of [["--help"], ["file", "--help"], ["file", "send", "--help"]]) {
+    const { exitCode, stdout, stderr } = await runCli(...args)
+    expect(exitCode).toBe(0)
+    expect(stdout).toContain("file send <peer> <path>")
+    expect(stderr).toBe("")
+  }
+})
+
 test("shows transfer and response-bridge options in CLI help", async () => {
   const { exitCode, stdout } = await runCli()
 

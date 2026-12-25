@@ -454,7 +454,12 @@ const showUsage = cmd
   ? Console.error(usage).pipe(Effect.andThen(Effect.fail(new UsageError({ message: `Unknown command: ${cmd}` }))))
   : Console.log(usage)
 
+// `send`, `notify` and `ask` take free text, so `--help` after those is part of the message.
+const wantsHelp =
+  cmd === "help" || cmd === "--help" || cmd === "-h" || (cmd === "file" && rest.at(-1) === "--help")
+
 const command = (): Effect.Effect<unknown, unknown, Keychain> => {
+  if (wantsHelp) return Console.log(usage)
   switch (cmd) {
     case "login":
       return login(flags.includes("--phone"))
