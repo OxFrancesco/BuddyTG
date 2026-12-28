@@ -150,6 +150,12 @@ await runBuddyTG("send", verifiedPeer, exactMessage)
 
 Accept a verified chat ID, `@username`, phone number, or `t.me` link as the peer. Do not infer a recipient from a partial name, and do not claim success unless the CLI returns the sent message ID.
 
+Edit a message this account sent when its text needs a correction. Pass the full new text, because it replaces the old one:
+
+```ts
+await runBuddyTG("edit", verifiedPeer, String(messageId), exactNewMessage)
+```
+
 ## Send local files
 
 Send one regular local file only after the user has identified the exact file and recipient. BuddyTG rejects URLs, directories, empty files, and final-component symbolic links; document mode preserves bytes, while `--as photo` deliberately opts into validated JPEG, PNG, or WebP native-photo handling.

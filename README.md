@@ -191,6 +191,9 @@ bun run buddytg unread --skip-archived
 # Reply to message 4120 in that chat
 bun run buddytg reply -1001234567890 4120 "On it"
 
+# Replace the text of message 4121, which you sent
+bun run buddytg edit -1001234567890 4121 "On it, done by Friday"
+
 # Pin message 4120 without notifying the chat, or unpin it
 bun run buddytg pin me 4120
 bun run buddytg pin me 4120 --unpin
@@ -204,6 +207,10 @@ characters are cut, with `truncatedFrom` giving the full length.
 
 `reply` checks that the message exists in that chat first. Telegram would otherwise post a reply to
 a missing ID as an ordinary message.
+
+`edit` replaces the whole text of a message your account sent and keeps its media. It refuses missing
+messages and messages from other people. Telegram also refuses edits after its own time limit. The MCP
+tool is `buddytg_edit`.
 
 `pin` also checks that the message exists first. It never notifies the chat, and in private chats and
 Saved Messages it pins for your account only. The MCP tool is `buddytg_pin`.
@@ -430,6 +437,7 @@ does one thing and exits, so nothing carries over between requests.
 | `buddytg_chats` | Lists or searches dialogs and their numeric IDs |
 | `buddytg_send` | Sends text to a numeric ID |
 | `buddytg_reply` | Replies to one message ID; sends nothing if that message is gone |
+| `buddytg_edit` | Replaces the text of a message you sent; changes nothing if it is gone or someone else sent it |
 | `buddytg_pin` | Pins or unpins one message ID without notifying the chat; changes nothing if that message is gone |
 | `buddytg_saved_delete` | Deletes one or more messages from Saved Messages only |
 | `buddytg_saved_label` | Adds, replaces, removes, or clears labels on a Saved Message, or renames/unnames a label tag |

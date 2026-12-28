@@ -24,6 +24,7 @@ type Record = {
   id: number
   text?: string
   outgoing?: boolean
+  edited?: boolean
   replyTo?: number
   tags?: string[]
   chat?: { id: number }
@@ -86,9 +87,10 @@ describe.skipIf(chats.length === 0)("live Telegram over MCP stdio", () => {
       const reply = await ok("buddytg_reply", { recipientId: chatId, messageId: seed, message: `${marker} reply` })
       expect(reply).toContain(`Sent reply to message ${seed}`)
       const replyId = sentId(reply)
+      expect(await ok("buddytg_edit", { recipientId: chatId, messageId: seed, message: `${marker} seed edited` })).toBe(`Edited message ${seed}.`)
 
       const recent = records(await ok("buddytg_history", { chatId, limit: 5 }))
-      expect(recent.find((r) => r.id === seed)).toMatchObject({ text: `${marker} seed`, outgoing: true })
+      expect(recent.find((r) => r.id === seed)).toMatchObject({ text: `${marker} seed edited`, edited: true, outgoing: true })
       expect(recent.find((r) => r.id === replyId)).toMatchObject({ text: `${marker} reply`, replyTo: seed })
       // Oldest first, and paging back excludes the newer messages.
       expect(recent.map((r) => r.id)).toEqual([...recent.map((r) => r.id)].sort((a, b) => a - b))

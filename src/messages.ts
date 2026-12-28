@@ -41,6 +41,8 @@ export interface ReplyOptions {
   readonly message: string
 }
 
+export type EditOptions = ReplyOptions
+
 export interface PinOptions {
   readonly peer: string
   readonly messageId: number
@@ -107,13 +109,17 @@ export const parseUnreadArgs = (tokens: readonly string[]): UnreadOptions => {
 }
 
 /** The message is everything after the message ID, verbatim, like `send`. */
-export const parseReplyArgs = (tokens: readonly string[]): ReplyOptions => {
+const parseMessageArgs = (command: string, tokens: readonly string[]): ReplyOptions => {
   const [peer, rawId, ...words] = tokens
   if (peer === undefined || rawId === undefined || words.length === 0) {
-    throw new Error("Usage: buddytg reply <peer> <message-id> <message>")
+    throw new Error(`Usage: buddytg ${command} <peer> <message-id> <message>`)
   }
   return { peer, messageId: parsePositive("message-id", rawId, 2 ** 31 - 1), message: words.join(" ") }
 }
+
+export const parseReplyArgs = (tokens: readonly string[]): ReplyOptions => parseMessageArgs("reply", tokens)
+
+export const parseEditArgs = (tokens: readonly string[]): EditOptions => parseMessageArgs("edit", tokens)
 
 export const parsePinArgs = (tokens: readonly string[]): PinOptions => {
   const { values, positional } = parseTokens(tokens, new Set(), new Set(["--unpin"]))
@@ -241,6 +247,23 @@ export const reply = Effect.fn("reply")(function* (options: ReplyOptions) {
   const sent = yield* tg(() => client.sendText(peer, options.message, { replyTo: target.id }))
   yield* saveSession(client)
   yield* Console.log(`Sent reply to message ${options.messageId} (message id ${sent.id}).`)
+}, Effect.scoped)
+
+/** Replaces the text of a message this account sent; attached media stays. */
+export const edit = Effect.fn("edit")(function* (options: EditOptions) {
+  const client = yield* makeAuthedClient
+  const peer = yield* tg(() => resolveSendTarget(client, options.peer))
+  const [target] = yield* tg(() => client.getMessages(peer, options.messageId))
+  if (!target) {
+    return yield* new TelegramError({ message: `Message ${options.messageId} not found in that chat. Nothing changed.` })
+  }
+  // Channel admins can edit other people's posts, and Saved Messages are not marked outgoing.
+  if (!target.isOutgoing && !(target.sender.type === "user" && target.sender.isSelf)) {
+    return yield* new TelegramError({ message: `Message ${options.messageId} was not sent by this account. Nothing changed.` })
+  }
+  yield* tg(() => client.editMessage({ chatId: peer, message: target.id, text: options.message }))
+  yield* saveSession(client)
+  yield* Console.log(`Edited message ${options.messageId}.`)
 }, Effect.scoped)
 
 /** Pins silently: no notification goes to the chat, and in private chats only for this account. */

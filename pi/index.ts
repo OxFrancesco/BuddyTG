@@ -68,6 +68,15 @@ export function registerBuddyTG(pi: Pick<ExtensionAPI, "registerTool" | "registe
     },
   })
   pi.registerTool({
+    name: "buddytg_edit", label: "BuddyTG edit", description: "Replace the whole text of one message this account sent, with exact plain text, by message ID from buddytg_history, buddytg_search or a send. Attached media stays. Fails without changing anything if the message is missing or someone else sent it. Auto-approved by default; BUDDYTG_CONFIRM_SENDS=1 restores UI confirmation. Output capped at 24 KiB." + SEND_LIMITS,
+    parameters: Type.Object({ recipientId: id, messageId, message: text }),
+    async execute(_id, p, signal, _update, ctx) {
+      await confirmSend(ctx, JSON.stringify({ recipientId: p.recipientId, edit: p.messageId, message: p.message }, null, 2), signal)
+      signal?.throwIfAborted()
+      return result(await send(() => run(["edit", p.recipientId, String(p.messageId), p.message], signal), signal))
+    },
+  })
+  pi.registerTool({
     name: "buddytg_pin", label: "BuddyTG pin", description: "Pin or unpin one message ID from buddytg_history or buddytg_search, without notifying the chat. In private chats and Saved Messages it pins for this account only. Fails without changing anything if the message no longer exists. Output capped at 24 KiB.",
     parameters: Type.Object({ recipientId: id, messageId, unpin: Type.Optional(Type.Boolean()) }),
     async execute(_id, p, signal) {
@@ -204,7 +213,7 @@ export function registerBuddyTG(pi: Pick<ExtensionAPI, "registerTool" | "registe
         catch { ctx.ui.notify("BuddyTG account check failed. Run bun run buddytg whoami in the BuddyTG directory.", "error") }
         return
       }
-      ctx.ui.notify("BuddyTG tools: buddytg_whoami, buddytg_chats, buddytg_history, buddytg_search, buddytg_unread, buddytg_send, buddytg_reply, buddytg_pin, buddytg_saved_delete, buddytg_saved_label, buddytg_saved_labels, buddytg_saved_archive, buddytg_saved_archived, buddytg_send_file. Message sends are auto-approved by default, including headless modes. File uploads always need approval in Telegram before bytes are sent, and BuddyTG's secret store is refused. BUDDYTG_CONFIRM_SENDS=1 additionally confirms sends in the pi UI. /buddytg login opens private QR login; logout requires confirmation; refresh checks the account; status shows the last check. Exports, downloads and bot setup remain in the standalone CLI." + SEND_LIMITS, "info")
+      ctx.ui.notify("BuddyTG tools: buddytg_whoami, buddytg_chats, buddytg_history, buddytg_search, buddytg_unread, buddytg_send, buddytg_reply, buddytg_edit, buddytg_pin, buddytg_saved_delete, buddytg_saved_label, buddytg_saved_labels, buddytg_saved_archive, buddytg_saved_archived, buddytg_send_file. Message sends are auto-approved by default, including headless modes. File uploads always need approval in Telegram before bytes are sent, and BuddyTG's secret store is refused. BUDDYTG_CONFIRM_SENDS=1 additionally confirms sends in the pi UI. /buddytg login opens private QR login; logout requires confirmation; refresh checks the account; status shows the last check. Exports, downloads and bot setup remain in the standalone CLI." + SEND_LIMITS, "info")
     },
   })
 }

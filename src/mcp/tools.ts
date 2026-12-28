@@ -146,6 +146,12 @@ export const buildServer = (run: CliRunner = cliRunner, options: ServerOptions =
     annotations: send("Reply on Telegram"),
   }, async (p, ctx) => toResult(() => run(["reply", p.recipientId, String(p.messageId), p.message], ctx.mcpReq.signal, 60_000)))
 
+  server.registerTool("buddytg_edit", {
+    description: "Replace the whole text of one message the user's own Telegram account sent, by chat ID and message ID from buddytg_history, buddytg_search or a send. Attached media stays; formatting is replaced by plain text. Fails without changing anything if that message is missing or someone else sent it.",
+    inputSchema: z.object({ recipientId, messageId, message: z.string().min(1).max(4096).describe("The full new text") }).strict(),
+    annotations: send("Edit Telegram message"),
+  }, async (p, ctx) => toResult(() => run(["edit", p.recipientId, String(p.messageId), p.message], ctx.mcpReq.signal, 60_000)))
+
   server.registerTool("buddytg_pin", {
     description: "Pin or unpin one message by chat ID and message ID, without notifying the chat. In private chats and Saved Messages it pins for this account only. Fails without changing anything if that message no longer exists.",
     inputSchema: z.object({ recipientId, messageId, unpin: z.boolean().optional().describe("Unpin instead of pin") }).strict(),
