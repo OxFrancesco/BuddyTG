@@ -60,6 +60,7 @@ pub fn card(c: Copy) -> html.Html fails { html.Error } {
 
 priv fn header() -> html.Html fails { html.Error } {
     html.strict"""
+        <p class="unseen" role="status" data-announce></p>
         <a class="skip" href="#main">Skip to Content</a>
         <header class="bar"><div class="wrap">
         <a class="brand" href="/">${mark()}BuddyTG</a>

@@ -1,5 +1,6 @@
 /** Copy buttons, the coding agent picker and the demo. Everything on the page reads without it. */
 
+const announce = document.querySelector("[data-announce]")
 for (const button of document.querySelectorAll("[data-copy]")) {
   const resting = [...button.childNodes]
   let timer
@@ -16,6 +17,9 @@ for (const button of document.querySelectorAll("[data-copy]")) {
     clearTimeout(timer)
     button.dataset.copied = ""
     button.replaceChildren(word)
+    // An icon button keeps its label, so say the result where screen readers listen.
+    announce.textContent = ""
+    requestAnimationFrame(() => { announce.textContent = word })
     timer = setTimeout(() => {
       delete button.dataset.copied
       button.replaceChildren(...resting)

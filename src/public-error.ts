@@ -31,13 +31,19 @@ export const publicFailure = (error: unknown): PublicFailure | undefined => {
   const message = text(error).slice(0, MAX_MESSAGE_CHARS)
   if (typeof error._tag !== "string" || !message) return undefined
   if (AUTHORED.has(error._tag)) return { message, nothingSent: true }
-  if (Predicate.hasProperty(error, "authored") && error.authored === true) return { message, nothingSent: true }
+  if (Predicate.hasProperty(error, "authored") && error.authored === true) {
+    return { message, nothingSent: !(Predicate.hasProperty(error, "partial") && error.partial === true) }
+  }
   // Timeouts and answers: the question may already be in the chat.
   if (error._tag === "AskError") return { message, nothingSent: false }
   // `botApi` replaces transport errors, so this is Telegram's own description, such as an HTML parse error.
   if (error._tag === "BotError") return { message: `Telegram's Bot API: ${message}`, nothingSent: false }
-  if (error._tag === "TelegramError" && Predicate.hasProperty(error, "rpcText") && typeof error.rpcText === "string" && /^[A-Z0-9_]{1,64}$/.test(error.rpcText)) {
-    return { message: `Telegram refused the request: ${error.rpcText}`, nothingSent: false }
+  if (error._tag === "TelegramError" && Predicate.hasProperty(error, "rpcText") && typeof error.rpcText === "string") {
+    const seconds = Predicate.hasProperty(error, "rpcSeconds") && typeof error.rpcSeconds === "number" ? error.rpcSeconds : undefined
+    const code = error.rpcText.replace("%d", String(seconds ?? "N"))
+    if (!/^[A-Z0-9_]{1,64}$/.test(code)) return undefined
+    const wait = seconds !== undefined && code.includes("WAIT") ? ` Wait ${seconds} seconds before calling Telegram again.` : ""
+    return { message: `Telegram refused the request: ${code}.${wait}`, nothingSent: false }
   }
   return undefined
 }

@@ -393,7 +393,15 @@ export const labelSavedMessage = Effect.fn("labelSavedMessage")(function* (
     yield* setMessageTags(client, options.messageId, next.reactions)
   }
   if (options.title !== undefined) {
-    yield* updateSavedTagTitle(client, reaction, options.title)
+    const named = updateSavedTagTitle(client, reaction, options.title)
+    // The label is already on the message here, so this failure must not read as "nothing changed".
+    yield* next.changed
+      ? named.pipe(Effect.mapError((error) => new TelegramError({
+          message: `The label is on saved message ${options.messageId}, but it was not named. ${error._tag === "TelegramError" && error.authored ? error.message : `Telegram said: ${error._tag === "TelegramError" && error.rpcText ? error.rpcText : "no reason given"}`}`,
+          authored: true,
+          partial: true,
+        })))
+      : named
   }
   yield* saveSession(client)
 

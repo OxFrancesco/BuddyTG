@@ -387,11 +387,16 @@ const badCommand = () => {
   })
 }
 
-/** These take free text, where a trailing `--help` can be part of the message. */
-const FREE_TEXT = new Set(["send", "reply", "edit", "notify", "ask"])
+/**
+ * These take text, so a last `-h` can be a message, a caption or a label's name. An agent
+ * told "sent" after the CLI only printed help would be wrong, so for these the flag counts
+ * only right after the command's own words: `file send --help`, never `file send me x --caption -h`.
+ */
+const TAKES_TEXT = new Set(["send", "reply", "edit", "notify", "ask", "search", "file", "saved"])
 const isHelpFlag = (token: string | undefined) => token === "--help" || token === "-h"
 const wantsHelp =
-  cmd === "help" || isHelpFlag(cmd) || (isHelpFlag(rest.at(-1)) && (rest.length === 1 || !FREE_TEXT.has(cmd!)))
+  cmd === "help" || isHelpFlag(cmd)
+  || (isHelpFlag(rest.at(-1)) && (rest.length === 1 || !TAKES_TEXT.has(cmd!) || findCommand([cmd!, ...rest])?.name === [cmd, ...rest.slice(0, -1)].join(" ")))
 
 const showHelp = Effect.suspend(() => {
   const words = (cmd === "help" ? rest : [cmd, ...rest]).filter((word): word is string => word !== undefined && !word.startsWith("-"))

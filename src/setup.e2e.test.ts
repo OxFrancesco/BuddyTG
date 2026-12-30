@@ -11,6 +11,8 @@ import { Client } from "@modelcontextprotocol/client"
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio"
 import { runProcess } from "../pi/runner"
 import { COMMANDS } from "./help"
+import { publicFailure } from "./public-error"
+import { TelegramError } from "./telegram"
 import { VERSION } from "./version"
 
 setDefaultTimeout(60_000)
@@ -73,6 +75,27 @@ test("mistakes name the fix on stderr and leave stdout empty", async () => {
   expect(parser.stderr).toContain("Run `buddytg help history`")
 })
 
+test("a caption or a label name of -h is text, never a request for help", async () => {
+  const runs = await Promise.all([
+    cli("file", "send", "777", CLI, "--confirm-telegram", "--caption", "-h"),
+    cli("saved", "labels", "rename", "🔥", "-h"),
+    cli("send", "777", "--help"),
+  ])
+  for (const result of runs) {
+    expect(result.code).toBe(1)
+    expect(result.stdout).not.toContain("Usage")
+    expect(result.stderr).toContain("Not logged in")
+  }
+})
+
+test("failures an agent sees carry the wait and never claim more than is known", () => {
+  const failure = (fields: Partial<ConstructorParameters<typeof TelegramError>[0]>) => publicFailure(new TelegramError({ message: "raw https://user:secret@proxy", ...fields }))
+  expect(failure({ rpcText: "FLOOD_WAIT_%d", rpcSeconds: 300 })).toEqual({ message: "Telegram refused the request: FLOOD_WAIT_300. Wait 300 seconds before calling Telegram again.", nothingSent: false })
+  expect(failure({ rpcText: "PEER_ID_INVALID" })?.message).toContain("PEER_ID_INVALID")
+  expect(failure({ message: "Named wrong", authored: true, partial: true })).toEqual({ message: "Named wrong", nothingSent: false })
+  expect(failure({})).toBeUndefined()
+})
+
 test("status says what is missing and never prints a stored value", async () => {
   expect(JSON.parse((await cli("status", "--json")).stdout)).toEqual({ version: VERSION, account: false, bot: false })
   await writeFile(join(home, "secrets", "bot-token"), "111111:DUMMY", { mode: 0o600 })
@@ -117,6 +140,22 @@ test("mcp add cursor keeps other servers, the symlink and the mode, and refuses 
   expect((await lstat(link)).isSymbolicLink()).toBe(true)
   expect((await lstat(real)).mode & 0o777).toBe(0o640)
 
+  // A second run keeps what the person added to the entry; a remote entry is theirs.
+  saved.mcpServers.buddytg = { ...saved.mcpServers.buddytg, command: "/old", env: { BUDDYTG_SECRETS_DIR: "/x" } }
+  await writeFile(real, JSON.stringify(saved))
+  await cli("mcp", "add", "cursor")
+  const again = JSON.parse(await readFile(real, "utf8")).mcpServers.buddytg
+  expect(again.env).toEqual({ BUDDYTG_SECRETS_DIR: "/x" })
+  expect(again.command).not.toBe("/old")
+  await writeFile(real, JSON.stringify({ mcpServers: { buddytg: { url: "https://example.com/mcp" } } }))
+  expect((await cli("mcp", "add", "cursor")).stderr).toContain("already has a remote buddytg server")
+
+  await rm(real)
+  const dangling = await cli("mcp", "add", "cursor")
+  expect(dangling.code).toBe(1)
+  expect(dangling.stderr).toContain("links to a file that doesn't exist")
+  expect((await lstat(link)).isSymbolicLink()).toBe(true)
+
   await writeFile(real, "{ // my servers\n}")
   const refused = await cli("mcp", "add", "cursor")
   expect(refused.code).toBe(1)
@@ -130,7 +169,7 @@ test("hook add keeps existing settings, adds one hook, and the hook command runs
   const mine = { matcher: "Edit", hooks: [{ type: "command", command: "my-hook" }] }
   await writeFile(path, JSON.stringify({ model: "opus", hooks: { Stop: [], PermissionRequest: [mine] } }))
   expect((await cli("hook", "add", "claude", "--print")).stdout).toContain("Would add this")
-  expect((await cli("hook", "add", "claude")).stdout).toContain("Added Telegram approvals to Claude Code")
+  expect((await cli("hook", "add", "claude")).stdout).toContain("Added Telegram approvals in Claude Code")
   expect((await cli("hook", "add", "claude")).stdout).toContain("already sends its approvals")
   const saved = JSON.parse(await readFile(path, "utf8"))
   expect(saved.model).toBe("opus")
@@ -145,6 +184,18 @@ test("hook add keeps existing settings, adds one hook, and the hook command runs
   const child = Bun.spawn(["sh", "-c", command], { cwd: home, env: env(), stdin: new TextEncoder().encode(request), stdout: "pipe", stderr: "pipe" })
   expect(await new Response(child.stdout).text()).toBe("")
   expect(await new Response(child.stderr).text()).toContain("Run `buddytg bot login` first.")
+
+  // A hook whose program is gone is repaired in place; one limited to some tools is reported, not doubled.
+  saved.hooks.PermissionRequest[1].hooks[0].command = "/gone/buddytg hook permission"
+  await writeFile(path, JSON.stringify(saved))
+  expect((await cli("hook", "add", "claude", "--print")).stdout).toContain("Would repair")
+  expect((await cli("hook", "add", "claude")).stdout).toContain("Repaired")
+  const repaired = JSON.parse(await readFile(path, "utf8"))
+  expect(repaired.hooks.PermissionRequest).toHaveLength(2)
+  expect(repaired.hooks.PermissionRequest[1].hooks[0].command).toBe(command)
+  repaired.hooks.PermissionRequest[1].matcher = "Bash"
+  await writeFile(path, JSON.stringify(repaired))
+  expect((await cli("hook", "add", "claude")).stdout).toContain("only for: Bash")
 
   expect((await cli("hook", "add", "codex")).stdout).toContain("/hooks")
   expect(JSON.parse(await readFile(join(home, ".codex", "hooks.json"), "utf8")).hooks.PermissionRequest).toHaveLength(1)

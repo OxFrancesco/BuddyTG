@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 import { Console, Effect, Schema } from "effect"
@@ -33,39 +34,71 @@ export const parseHookAddArgs = (tokens: ReadonlyArray<string>): HookAddOptions 
   return { agent, print: names.length !== tokens.length }
 }
 
-/** `ask` stops waiting after 540 seconds, so the agent must allow a little more. */
-const entry = () => {
+const hookCommand = () => {
   const self = selfCommand("hook", "permission")
-  return { hooks: [{ type: "command", command: shellLine([self.command, ...self.args]), timeout: 600 }] }
+  return shellLine([self.command, ...self.args])
 }
+/** `ask` stops waiting after 540 seconds, so the agent must allow a little more. */
+const entry = () => ({ hooks: [{ type: "command", command: hookCommand(), timeout: 600 }] })
 
-const isOurs = (group: unknown) =>
-  isRecord(group) && Array.isArray(group.hooks) && group.hooks.some((hook) => isRecord(hook) && typeof hook.command === "string" && /\bhook permission\s*$/.test(hook.command))
+const isOurs = (hook: unknown): hook is JsonRecord & { command: string } =>
+  isRecord(hook) && typeof hook.command === "string" && /\b(buddytg|cli\.ts)'? hook permission\s*$/.test(hook.command)
 
-/** Adds one PermissionRequest hook, or returns undefined when BuddyTG's is already there. */
-export const withPermissionHook = (root: JsonRecord): JsonRecord | undefined => {
+/** True when the program or checkout it names is gone. A working custom command is never replaced. */
+const isBroken = (command: string) =>
+  [command.match(/^'?(\/[^' ]+)/)?.[1], command.match(/--cwd=([^' ]+)/)?.[1]].some((path) => path !== undefined && !existsSync(path))
+
+const coversEveryTool = (group: JsonRecord) => group.matcher === undefined || group.matcher === "" || group.matcher === "*"
+
+export type HookChange = "added" | "repaired" | "present" | { readonly onlyFor: string }
+
+/** Adds BuddyTG's PermissionRequest hook, or repairs the one whose program is gone. */
+export const planHook = (root: JsonRecord): { readonly change: HookChange; readonly next?: JsonRecord } => {
   const hooks = root.hooks ?? {}
   if (!isRecord(hooks)) throw new JsonShapeError("`hooks` is not an object")
-  const requests = hooks.PermissionRequest ?? []
+  const requests: unknown = hooks.PermissionRequest ?? []
   if (!Array.isArray(requests)) throw new JsonShapeError("`hooks.PermissionRequest` is not a list")
-  if (requests.some(isOurs)) return undefined
-  return { ...root, hooks: { ...hooks, PermissionRequest: [...requests, entry()] } }
+  const withRequests = (next: unknown[]) => ({ ...root, hooks: { ...hooks, PermissionRequest: next } })
+
+  const ours = requests.filter((group): group is JsonRecord => isRecord(group) && Array.isArray(group.hooks) && group.hooks.some(isOurs))
+  if (ours.length === 0) return { change: "added", next: withRequests([...requests, entry()]) }
+
+  let repaired = false
+  const next = requests.map((group: unknown) => {
+    if (!isRecord(group) || !Array.isArray(group.hooks)) return group
+    return { ...group, hooks: group.hooks.map((hook: unknown) => {
+      if (!isOurs(hook) || !isBroken(hook.command)) return hook
+      repaired = true
+      return { ...hook, command: hookCommand() }
+    }) }
+  })
+  // A second, unlimited hook would ask twice for the same action, so a limited one is only reported.
+  const change: HookChange = ours.some(coversEveryTool) ? (repaired ? "repaired" : "present") : { onlyFor: String(ours[0]!.matcher) }
+  return repaired ? { change, next: withRequests(next) } : { change }
 }
 
 export const hookAdd = Effect.fn("hookAdd")(function* (options: HookAddOptions) {
   const agent = AGENTS[options.agent]
   const path = agent.path()
   const shown = JSON.stringify({ hooks: { PermissionRequest: [entry()] } }, null, 2)
-  if (options.print) return yield* Console.log(`Would add this to ${path}:\n${shown}`)
-  const added = yield* Effect.tryPromise({
-    try: () => editJsonFile(path, withPermissionHook),
+  let change: HookChange = "present"
+  yield* Effect.tryPromise({
+    try: () => editJsonFile(path, (root) => {
+      const plan = planHook(root)
+      change = plan.change
+      return plan.next
+    }, { dryRun: options.print }),
     catch: (error) => new HookAddError({
       message: error instanceof JsonShapeError
         ? `${error.message}, so ${path} was left unchanged. Add this yourself:\n${shown}`
-        : `Could not write ${path}: ${error instanceof Error ? error.message : String(error)}`,
+        : `Could not change ${path}: ${error instanceof Error ? error.message : String(error)}`,
     }),
   })
-  yield* Console.log(added
-    ? `Added Telegram approvals to ${agent.label} (${path}). ${agent.next}`
-    : `${agent.label} already sends its approvals to Telegram (${path}).`)
+  const result = change as HookChange
+  if (typeof result === "object") {
+    return yield* Console.log(`${agent.label} sends approvals to Telegram only for: ${result.onlyFor} (${path}). Remove \`matcher\` from that hook to cover every tool.`)
+  }
+  if (result === "present") return yield* Console.log(`${agent.label} already sends its approvals to Telegram (${path}).`)
+  if (options.print) return yield* Console.log(result === "added" ? `Would add this to ${path}:\n${shown}` : `Would repair the hook in ${path}. Its new command:\n${hookCommand()}`)
+  yield* Console.log(`${result === "added" ? "Added" : "Repaired"} Telegram approvals in ${agent.label} (${path}). ${agent.next}`)
 })

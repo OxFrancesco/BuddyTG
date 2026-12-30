@@ -68,7 +68,11 @@ const addToFile = (path: string, server: SelfCommand) =>
   editJsonFile(path, (root) => {
     const servers = root.mcpServers ?? {}
     if (!isRecord(servers)) throw new JsonShapeError("`mcpServers` is not an object")
-    return { ...root, mcpServers: { ...servers, [NAME]: server } }
+    const existing = servers[NAME] ?? {}
+    if (!isRecord(existing)) throw new JsonShapeError(`\`mcpServers.${NAME}\` is not an object`)
+    if (existing.url !== undefined) throw new JsonShapeError(`${path} already has a remote ${NAME} server`)
+    // Settings such as `env` belong to the person.
+    return { ...root, mcpServers: { ...servers, [NAME]: { ...existing, ...server } } }
   })
 
 export const mcpAdd = Effect.fn("mcpAdd")(function* (options: McpAddOptions) {
