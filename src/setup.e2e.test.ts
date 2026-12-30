@@ -10,6 +10,7 @@ import { join } from "node:path"
 import { Client } from "@modelcontextprotocol/client"
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio"
 import { runProcess } from "../pi/runner"
+import { FileTransferError } from "./file-commands"
 import { COMMANDS } from "./help"
 import { publicFailure } from "./public-error"
 import { TelegramError } from "./telegram"
@@ -94,6 +95,9 @@ test("failures an agent sees carry the wait and never claim more than is known",
   expect(failure({ rpcText: "PEER_ID_INVALID" })?.message).toContain("PEER_ID_INVALID")
   expect(failure({ message: "Named wrong", authored: true, partial: true })).toEqual({ message: "Named wrong", nothingSent: false })
   expect(failure({})).toBeUndefined()
+  const upload = new FileTransferError({ message: "raw https://user:secret@proxy", rpcText: "FLOOD_WAIT_%d", rpcSeconds: 9 })
+  expect(publicFailure(upload)?.message).toContain("Wait 9 seconds")
+  expect(publicFailure(new FileTransferError({ message: "raw https://user:secret@proxy" }))).toBeUndefined()
 })
 
 test("status says what is missing and never prints a stored value", async () => {
@@ -148,7 +152,7 @@ test("mcp add cursor keeps other servers, the symlink and the mode, and refuses 
   expect(again.env).toEqual({ BUDDYTG_SECRETS_DIR: "/x" })
   expect(again.command).not.toBe("/old")
   await writeFile(real, JSON.stringify({ mcpServers: { buddytg: { url: "https://example.com/mcp" } } }))
-  expect((await cli("mcp", "add", "cursor")).stderr).toContain("already has a remote buddytg server")
+  for (const preview of [[], ["--print"]]) expect((await cli("mcp", "add", "cursor", ...preview)).stderr).toContain("already has a remote buddytg server")
 
   await rm(real)
   const dangling = await cli("mcp", "add", "cursor")
@@ -195,7 +199,23 @@ test("hook add keeps existing settings, adds one hook, and the hook command runs
   expect(repaired.hooks.PermissionRequest[1].hooks[0].command).toBe(command)
   repaired.hooks.PermissionRequest[1].matcher = "Bash"
   await writeFile(path, JSON.stringify(repaired))
-  expect((await cli("hook", "add", "claude")).stdout).toContain("only for: Bash")
+  expect((await cli("hook", "add", "claude")).stdout).toContain("It covers only: Bash")
+  repaired.hooks.PermissionRequest[1].hooks[0].command = "/gone/buddytg hook permission"
+  await writeFile(path, JSON.stringify(repaired))
+  const both = await cli("hook", "add", "claude")
+  expect(both.stdout).toContain("Repaired")
+  expect(both.stdout).toContain("It covers only: Bash")
+
+  // Commands that work stay byte for byte: spaces, either quote, a variable.
+  const spaced = join(home, "My Apps")
+  await mkdir(spaced)
+  await writeFile(join(spaced, "buddytg"), "")
+  for (const working of [`'${spaced}/buddytg' hook permission`, `"${spaced}/buddytg" hook permission`, '"$HOME/.local/bin/buddytg" hook permission', `bun '--cwd=${spaced}/' src/cli.ts hook permission`, "buddytg hook permission"]) {
+    const settings = JSON.stringify({ hooks: { PermissionRequest: [{ hooks: [{ type: "command", command: working }] }] } })
+    await writeFile(path, settings)
+    expect((await cli("hook", "add", "claude")).stdout).toContain("already sends its approvals")
+    expect(await readFile(path, "utf8")).toBe(settings)
+  }
 
   expect((await cli("hook", "add", "codex")).stdout).toContain("/hooks")
   expect(JSON.parse(await readFile(join(home, ".codex", "hooks.json"), "utf8")).hooks.PermissionRequest).toHaveLength(1)

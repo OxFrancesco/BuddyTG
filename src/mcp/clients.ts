@@ -64,7 +64,7 @@ export const parseMcpAddArgs = (tokens: ReadonlyArray<string>): McpAddOptions =>
 
 export const configJson = (server: SelfCommand = selfCommand("mcp")) => JSON.stringify({ mcpServers: { [NAME]: server } }, null, 2)
 
-const addToFile = (path: string, server: SelfCommand) =>
+const addToFile = (path: string, server: SelfCommand, dryRun: boolean) =>
   editJsonFile(path, (root) => {
     const servers = root.mcpServers ?? {}
     if (!isRecord(servers)) throw new JsonShapeError("`mcpServers` is not an object")
@@ -73,7 +73,7 @@ const addToFile = (path: string, server: SelfCommand) =>
     if (existing.url !== undefined) throw new JsonShapeError(`${path} already has a remote ${NAME} server`)
     // Settings such as `env` belong to the person.
     return { ...root, mcpServers: { ...servers, [NAME]: { ...existing, ...server } } }
-  })
+  }, { dryRun })
 
 export const mcpAdd = Effect.fn("mcpAdd")(function* (options: McpAddOptions) {
   const client = CLIENTS[options.client]!
@@ -81,15 +81,15 @@ export const mcpAdd = Effect.fn("mcpAdd")(function* (options: McpAddOptions) {
 
   if (client.kind === "file") {
     const path = client.path()
-    if (options.print) return yield* Console.log(`Would add this to ${path}:\n${configJson(server)}`)
     yield* Effect.tryPromise({
-      try: () => addToFile(path, server),
+      try: () => addToFile(path, server, options.print),
       catch: (error) => new McpClientError({
         message: error instanceof JsonShapeError
           ? `${error.message}, so ${path} was left unchanged. Add this yourself:\n${configJson(server)}`
           : `Could not write ${path}: ${error instanceof Error ? error.message : String(error)}`,
       }),
     })
+    if (options.print) return yield* Console.log(`Would add this to ${path}:\n${configJson(server)}`)
     return yield* Console.log(`Added BuddyTG to ${client.label} (${path}). Restart ${client.label} to use it.`)
   }
 

@@ -19,15 +19,17 @@ import { revealLine } from "./permission-hook"
 import { prompt } from "./prompt"
 import { tryPromiseSettled } from "./settled"
 import { needsApproval, requireTap } from "./send-approval"
-import { makeAuthedClient, saveSession, tg } from "./telegram"
+import { makeAuthedClient, rpcFields, saveSession, tg } from "./telegram"
 
 export class FileTransferError extends Schema.TaggedError<FileTransferError>()("FileTransferError", {
   message: Schema.String,
+  rpcText: Schema.optional(Schema.String),
+  rpcSeconds: Schema.optional(Schema.Number),
 }) {}
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
 const transferError = (error: unknown) =>
-  error instanceof FileTransferError ? error : new FileTransferError({ message: messageOf(error) })
+  error instanceof FileTransferError ? error : new FileTransferError({ message: messageOf(error), ...rpcFields(error) })
 
 /** Interruption waits for the operation, so partial temporary files are removed first. */
 const fileIo = <A>(operation: (signal: AbortSignal) => Promise<A>) =>
@@ -230,11 +232,12 @@ export const sendFileCommand = Effect.fn("sendFileCommand")(function* (options: 
     } catch (error) {
       const detail = escapeTerminalText(messageOf(error))
       if (progress.currentBytes === 0) {
-        throw new Error(`Upload failed before any file bytes were accepted: ${detail}`)
+        throw new FileTransferError({ message: `Upload failed before any file bytes were accepted: ${detail}`, ...rpcFields(error) })
       }
-      throw new Error(
-        `Telegram did not return a sent message id after upload started; delivery is unknown: ${detail}`,
-      )
+      throw new FileTransferError({
+        message: `Telegram did not return a sent message id after upload started; delivery is unknown: ${detail}`,
+        ...rpcFields(error),
+      })
     }
   }).pipe(
     Effect.ensuring(Effect.sync(progress.stop)),

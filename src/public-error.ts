@@ -26,6 +26,16 @@ const AUTHORED = new Set(["UsageError", "NotLoggedInError", "InvalidCredentialsE
 
 const text = (error: object) => (Predicate.hasProperty(error, "message") && typeof error.message === "string" ? error.message : "")
 
+/** Telegram's refusal in words, from `rpcFields`. Never the raw error message, which can hold a proxy address. */
+export const refusal = (error: object): string | undefined => {
+  if (!Predicate.hasProperty(error, "rpcText") || typeof error.rpcText !== "string") return undefined
+  const seconds = Predicate.hasProperty(error, "rpcSeconds") && typeof error.rpcSeconds === "number" ? error.rpcSeconds : undefined
+  const code = error.rpcText.replace("%d", String(seconds ?? "N"))
+  if (!/^[A-Z0-9_]{1,64}$/.test(code)) return undefined
+  const wait = seconds !== undefined && code.includes("WAIT") ? ` Wait ${seconds} seconds before calling Telegram again.` : ""
+  return `Telegram refused the request: ${code}.${wait}`
+}
+
 export const publicFailure = (error: unknown): PublicFailure | undefined => {
   if (!Predicate.isObject(error) || !Predicate.hasProperty(error, "_tag")) return undefined
   const message = text(error).slice(0, MAX_MESSAGE_CHARS)
@@ -38,13 +48,8 @@ export const publicFailure = (error: unknown): PublicFailure | undefined => {
   if (error._tag === "AskError") return { message, nothingSent: false }
   // `botApi` replaces transport errors, so this is Telegram's own description, such as an HTML parse error.
   if (error._tag === "BotError") return { message: `Telegram's Bot API: ${message}`, nothingSent: false }
-  if (error._tag === "TelegramError" && Predicate.hasProperty(error, "rpcText") && typeof error.rpcText === "string") {
-    const seconds = Predicate.hasProperty(error, "rpcSeconds") && typeof error.rpcSeconds === "number" ? error.rpcSeconds : undefined
-    const code = error.rpcText.replace("%d", String(seconds ?? "N"))
-    if (!/^[A-Z0-9_]{1,64}$/.test(code)) return undefined
-    const wait = seconds !== undefined && code.includes("WAIT") ? ` Wait ${seconds} seconds before calling Telegram again.` : ""
-    return { message: `Telegram refused the request: ${code}.${wait}`, nothingSent: false }
-  }
+  const refused = refusal(error)
+  if (refused && (error._tag === "TelegramError" || error._tag === "FileTransferError")) return { message: refused, nothingSent: false }
   return undefined
 }
 

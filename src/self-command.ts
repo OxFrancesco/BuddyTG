@@ -21,5 +21,17 @@ export const selfCommand = (...args: string[]): SelfCommand => {
   return { command: same ? onPath : process.execPath, args }
 }
 
+/** The words of a simple command, or undefined for anything only a shell can work out. */
+export const splitShell = (line: string): string[] | undefined => {
+  const words: string[] = []
+  const word = /\s*((?:[^\s'"\\$`|&;<>()*?]|'[^']*'|"[^"\\$`]*")+)/y
+  while (word.lastIndex < line.trimEnd().length) {
+    const match = word.exec(line)
+    if (!match) return undefined
+    words.push(match[1]!.replace(/'([^']*)'|"([^"]*)"/g, (_, single, double) => single ?? double))
+  }
+  return words
+}
+
 export const quoteShell = (word: string) => (/^[A-Za-z0-9_./:=@%+-]+$/.test(word) ? word : `'${word.replaceAll("'", `'\\''`)}'`)
 export const shellLine = (words: ReadonlyArray<string>) => words.map(quoteShell).join(" ")

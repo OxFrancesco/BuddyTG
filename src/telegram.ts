@@ -32,11 +32,16 @@ export class InvalidCredentialsError extends Schema.TaggedError<InvalidCredentia
   { message: Schema.String },
 ) {}
 
+/** Telegram's own code for a refused request, and the wait it asked for. Empty for any other error. */
+export const rpcFields = (error: unknown): { readonly rpcText?: string; readonly rpcSeconds?: number } =>
+  tl.RpcError.is(error)
+    ? { rpcText: error.text, ...("seconds" in error && typeof error.seconds === "number" ? { rpcSeconds: error.seconds } : {}) }
+    : {}
+
 const toTelegramError = (error: unknown) =>
   new TelegramError({
     message: error instanceof Error ? error.message : String(error),
-    ...(tl.RpcError.is(error) ? { rpcText: error.text } : {}),
-    ...(tl.RpcError.is(error) && "seconds" in error && typeof error.seconds === "number" ? { rpcSeconds: error.seconds } : {}),
+    ...rpcFields(error),
     ...(error instanceof PublicError ? { authored: true } : {}),
   })
 

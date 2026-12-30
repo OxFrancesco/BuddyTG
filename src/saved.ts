@@ -12,6 +12,7 @@ import {
 } from "./archive"
 import { escapeTerminalText } from "./file-transfer"
 import { parsePositive, parseTokens, safeJson } from "./messages"
+import { refusal } from "./public-error"
 import { makeAuthedClient, saveSession, TelegramError, tg } from "./telegram"
 
 export const MAX_SAVED_DELETE_IDS = 100
@@ -397,7 +398,7 @@ export const labelSavedMessage = Effect.fn("labelSavedMessage")(function* (
     // The label is already on the message here, so this failure must not read as "nothing changed".
     yield* next.changed
       ? named.pipe(Effect.mapError((error) => new TelegramError({
-          message: `The label is on saved message ${options.messageId}, but it was not named. ${error._tag === "TelegramError" && error.authored ? error.message : `Telegram said: ${error._tag === "TelegramError" && error.rpcText ? error.rpcText : "no reason given"}`}`,
+          message: `The label is on saved message ${options.messageId}, but it was not named. ${error.authored ? error.message : refusal(error) ?? "Telegram gave no reason."}`,
           authored: true,
           partial: true,
         })))
