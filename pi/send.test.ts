@@ -63,7 +63,7 @@ for (const hasUI of [true, false]) test(`both tools default to no prompt, hasUI=
     ["send", "123", message],
     ["file", "send", "123", file, "--confirm-telegram", "--caption", "exact caption"],
   ])
-  expect(h.timeouts).toEqual([undefined, 15 * 60_000])
+  expect(h.timeouts).toEqual([15 * 60_000, 15 * 60_000])
 })
 
 for (const name of ["buddytg_send", "buddytg_send_file"]) {

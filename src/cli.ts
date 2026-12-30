@@ -23,6 +23,7 @@ import { edit, history, parseEditArgs, parseHistoryArgs, parsePinArgs, parseRepl
 import { Keychain } from "./keychain"
 import { KC_LOGIN_CLIENT_ID, KC_LOGIN_CLIENT_SECRET, KC_MCP_SECRET, runHttp, runStdio } from "./mcp/serve"
 import { resolveSendTarget } from "./peer-target"
+import { approvals, approveSend, approveStdin, KC_APPROVE_SENDS, parseApproveArgs } from "./send-approval"
 import {
   decodePermissionHookInput,
   formatPermissionQuestion,
@@ -114,6 +115,11 @@ Usage:
                                  Set or update the label name for a tag (max 12 chars)
   buddytg saved labels unname <tag>
                                  Clear the label name for a tag
+  buddytg approvals [on|off]     Show or change whether messages to other people wait for your
+                                 tap in Telegram. Turning it off needs a tap too
+  buddytg approve                Show the text on stdin in Telegram with Send and Don't send
+                                 buttons. Exits 0 only after you tap Send
+     --timeout <seconds>    Default: 540
   buddytg bot login              Set up your notification bot (token from @BotFather)
   buddytg notify <message>       Notify yourself via your own bot (real push notification)
      --html                 Parse message as HTML (<b>, <i>, <code>, <a href>, <tg-spoiler>...)
@@ -248,6 +254,7 @@ const login = Effect.fn("login")(function* (usePhone: boolean) {
 const send = Effect.fn("send")(function* (peer: string, message: string) {
   const client = yield* makeAuthedClient
   const resolved = yield* tg(() => resolveSendTarget(client, peer))
+  yield* approveSend(client, resolved, "Send this message?", message)
   const msg = yield* tg(() => client.sendText(resolved, message))
   yield* saveSession(client)
   yield* Console.log(`Sent (message id ${msg.id}).`)
@@ -356,7 +363,7 @@ const permissionHook = Effect.gen(function* () {
     ],
     timeoutSeconds: 540,
     silent: false,
-  })
+  }, { buttonsOnly: true })
   const decision = permissionDecisionFor(answer)
   if (!decision) return yield* new UsageError({ message: "Unknown Telegram approval response" })
   yield* Console.log(JSON.stringify(decision))
@@ -436,6 +443,7 @@ const logout = Effect.gen(function* () {
     keychain.delete(KC_API_HASH),
     keychain.delete(KC_BOT_TOKEN),
     keychain.delete(KC_CHAT_ID),
+    keychain.delete(KC_APPROVE_SENDS),
     keychain.delete(KC_MCP_SECRET),
     keychain.delete(KC_LOGIN_CLIENT_ID),
     keychain.delete(KC_LOGIN_CLIENT_SECRET),
@@ -507,6 +515,11 @@ const command = (): Effect.Effect<unknown, unknown, Keychain> => {
         Effect.flatMap(askViaTelegram),
         Effect.flatMap((answer) => Console.log(answer)),
       )
+    case "approvals":
+      if (rest.length === 0 || (rest.length === 1 && (rest[0] === "on" || rest[0] === "off"))) return approvals(rest[0])
+      break
+    case "approve":
+      return parseArgs(() => parseApproveArgs(rest)).pipe(Effect.flatMap(approveStdin))
     case "hook":
       if (args[0] === "permission") return permissionHook
       break

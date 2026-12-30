@@ -32,6 +32,8 @@ let calls: Call[] = []
 /** Label the fake owner taps once a keyboard is sent; undefined means never answer. */
 let tap: string | undefined
 let tapped = false
+/** Text the "owner" types as a reply to the prompt, the way an agent with their account could. */
+let typedReply: string | undefined
 let nextMessageId = 100
 
 const bot = Bun.serve({
@@ -82,6 +84,17 @@ const bot = Bun.serve({
             }],
           })
         }
+        if (body.offset !== -1 && prompt && typedReply) {
+          const text = typedReply
+          typedReply = undefined
+          return Response.json({
+            ok: true,
+            result: [{
+              update_id: 501,
+              message: { message_id: 9_000, chat: { id: OWNER_ID }, from: { id: OWNER_ID }, text, reply_to_message: { message_id: nextMessageId - 1 } },
+            }],
+          })
+        }
         await Bun.sleep(150)
         return Response.json({ ok: true, result: [] })
       }
@@ -114,6 +127,7 @@ beforeEach(() => {
   calls = []
   tap = undefined
   tapped = false
+  typedReply = undefined
 })
 
 const env = (extra: Record<string, string> = {}) => ({
@@ -337,6 +351,104 @@ const mcpClient = async () => {
   await client.connect(transport)
   return client
 }
+
+const prompts = () => calls.filter((call) => call.method === "sendMessage")
+
+test("approve exits 0 only after the owner taps Send", async () => {
+  tap = "Send"
+  const yes = await finish(spawnCli(["approve", "--timeout", "10"], { stdin: "To: Marco\n\nSee you at 8" }))
+  expect(yes).toMatchObject({ exitCode: 0, stdout: "approved\n" })
+  expect(sentText()).toBe("To: Marco\n\nSee you at 8")
+
+  calls = []
+  tap = "Don't send"
+  tapped = false
+  const no = await finish(spawnCli(["approve", "--timeout", "10"], { stdin: "To: Marco" }))
+  expect(no).toMatchObject({ exitCode: 3, stdout: "" })
+  expect(no.stderr).toContain("Declined in Telegram")
+
+  calls = []
+  tap = undefined
+  const silent = await finish(spawnCli(["approve", "--timeout", "5"], { stdin: "To: Marco" }))
+  expect(silent).toMatchObject({ exitCode: 3, stdout: "" })
+})
+
+test("a typed reply cannot approve, because an agent can type as the owner", async () => {
+  typedReply = "yes"
+  const result = await finish(spawnCli(["approve", "--timeout", "5"], { stdin: "To: Marco" }))
+  expect(result).toMatchObject({ exitCode: 3, stdout: "" })
+})
+
+test("approve uses the stored bot, never one from the environment", async () => {
+  tap = "Send"
+  const result = await finish(spawnCli(["approve", "--timeout", "10"], {
+    stdin: "To: Marco",
+    env: env({ TG_BOT_TOKEN: ATTACKER_TOKEN, TG_BOT_CHAT_ID: "999999" }),
+  }))
+  expect(result.exitCode).toBe(0)
+  expect(calls.every((call) => call.token === OWNER_TOKEN)).toBe(true)
+  expect(prompts()[0]!.body.chat_id).toBe(OWNER_ID)
+})
+
+test("a long message reaches the owner whole, with buttons on the last part", async () => {
+  tap = "Send"
+  const text = `START${"é😀".repeat(3_000)}END`
+  const result = await finish(spawnCli(["approve", "--timeout", "10"], { stdin: text }))
+  expect(result.exitCode).toBe(0)
+  const sent = prompts()
+  expect(sent.length).toBeGreaterThan(1)
+  expect(sent.map((call) => call.body.text.replace(/^\(\d+\/\d+\)\n/, "")).join("")).toBe(text)
+  expect(sent.map((call) => Boolean(call.body.reply_markup))).toEqual(sent.map((_, index) => index === sent.length - 1))
+})
+
+test("a second approval waits its turn instead of failing", async () => {
+  const first = spawnCli(["approve", "--timeout", "30"], { stdin: "First" })
+  for (let i = 0; i < 200 && prompts().length === 0; i += 1) await Bun.sleep(50)
+  const second = spawnCli(["approve", "--timeout", "30"], { stdin: "Second" })
+  await Bun.sleep(1_500)
+  expect(prompts().map((call) => call.body.text)).toEqual(["First"])
+  tap = "Send"
+  expect((await finish(first)).exitCode).toBe(0)
+  for (let i = 0; i < 200 && prompts().length < 2; i += 1) await Bun.sleep(50)
+  tapped = false
+  expect((await finish(second)).exitCode).toBe(0)
+  expect(prompts().map((call) => call.body.text)).toEqual(["First", "Second"])
+})
+
+test("Ctrl+C ends an approval that is waiting its turn", async () => {
+  const first = spawnCli(["approve", "--timeout", "30"], { stdin: "First" })
+  for (let i = 0; i < 200 && prompts().length === 0; i += 1) await Bun.sleep(50)
+  const second = spawnCli(["approve", "--timeout", "30"], { stdin: "Second" })
+  await Bun.sleep(1_500)
+  const started = Date.now()
+  second.kill("SIGINT")
+  expect((await finish(second)).exitCode).toBe(130)
+  expect(Date.now() - started).toBeLessThan(2_000)
+  expect(prompts()).toHaveLength(1)
+  first.kill("SIGINT")
+  await finish(first)
+})
+
+test("turning approvals off needs the owner's tap", async () => {
+  expect((await finish(spawnCli(["approvals", "on"]))).exitCode).toBe(0)
+  tap = "Keep on"
+  expect((await finish(spawnCli(["approvals", "off"]))).exitCode).toBe(3)
+  expect((await finish(spawnCli(["approvals"]))).stdout).toBe("Approvals are on.\n")
+  tapped = false
+  tap = "Turn off"
+  expect((await finish(spawnCli(["approvals", "off"]))).exitCode).toBe(0)
+  expect((await finish(spawnCli(["approvals"]))).stdout).toBe("Approvals are off.\n")
+})
+
+test("the built executable refuses a fake bot server for approvals", async () => {
+  const binary = join(home, "buddytg")
+  if (!existsSync(binary)) return
+  tap = "Send"
+  const child = Bun.spawn([binary, "approve", "--timeout", "5"], { env: env(), stdin: new TextEncoder().encode("To: Marco"), stdout: "pipe", stderr: "pipe" })
+  const result = await finish(child as ReturnType<typeof spawnCli>)
+  expect(result.exitCode).toBe(3)
+  expect(calls).toHaveLength(0)
+})
 
 test("MCP stdio file upload is never self-approved", async () => {
   // The CLI must resolve the recipient through a Telegram session before it asks

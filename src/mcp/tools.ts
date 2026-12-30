@@ -105,6 +105,9 @@ export interface ServerOptions {
   readonly readMessages: boolean
 }
 
+/** Longer than an approval stays open, so the owner's answer decides, not this limit. */
+const APPROVAL_WAIT_MS = 15 * 60_000
+
 export const buildServer = (run: CliRunner = cliRunner, options: ServerOptions = { localFiles: false, readMessages: false }) => {
   const server = new McpServer(
     { name: "buddytg", title: "BuddyTG", version: "1.0.0" },
@@ -138,25 +141,25 @@ export const buildServer = (run: CliRunner = cliRunner, options: ServerOptions =
     description: "Send plain text from the user's own Telegram account to a numeric recipient ID. Resolve the ID with buddytg_chats first.",
     inputSchema: z.object({ recipientId, message: z.string().min(1).max(4096) }).strict(),
     annotations: send("Send Telegram message"),
-  }, async (p, ctx) => toResult(() => run(["send", p.recipientId, p.message], ctx.mcpReq.signal, 60_000)))
+  }, async (p, ctx) => toResult(() => run(["send", p.recipientId, p.message], ctx.mcpReq.signal, APPROVAL_WAIT_MS)))
 
   server.registerTool("buddytg_reply", {
     description: "Reply from the user's own Telegram account to one message, by chat ID and message ID from buddytg_history or buddytg_search. Fails without sending if that message no longer exists.",
     inputSchema: z.object({ recipientId, messageId, message: z.string().min(1).max(4096) }).strict(),
     annotations: send("Reply on Telegram"),
-  }, async (p, ctx) => toResult(() => run(["reply", p.recipientId, String(p.messageId), p.message], ctx.mcpReq.signal, 60_000)))
+  }, async (p, ctx) => toResult(() => run(["reply", p.recipientId, String(p.messageId), p.message], ctx.mcpReq.signal, APPROVAL_WAIT_MS)))
 
   server.registerTool("buddytg_edit", {
     description: "Replace the whole text of one message the user's own Telegram account sent, by chat ID and message ID from buddytg_history, buddytg_search or a send. Attached media stays; formatting is replaced by plain text. Fails without changing anything if that message is missing or someone else sent it.",
     inputSchema: z.object({ recipientId, messageId, message: z.string().min(1).max(4096).describe("The full new text") }).strict(),
     annotations: send("Edit Telegram message"),
-  }, async (p, ctx) => toResult(() => run(["edit", p.recipientId, String(p.messageId), p.message], ctx.mcpReq.signal, 60_000)))
+  }, async (p, ctx) => toResult(() => run(["edit", p.recipientId, String(p.messageId), p.message], ctx.mcpReq.signal, APPROVAL_WAIT_MS)))
 
   server.registerTool("buddytg_pin", {
     description: "Pin or unpin one message by chat ID and message ID, without notifying the chat. In private chats and Saved Messages it pins for this account only. Fails without changing anything if that message no longer exists.",
     inputSchema: z.object({ recipientId, messageId, unpin: z.boolean().optional().describe("Unpin instead of pin") }).strict(),
     annotations: send("Pin Telegram message"),
-  }, async (p, ctx) => toResult(() => run(["pin", p.recipientId, String(p.messageId), ...(p.unpin ? ["--unpin"] : [])], ctx.mcpReq.signal, 60_000)))
+  }, async (p, ctx) => toResult(() => run(["pin", p.recipientId, String(p.messageId), ...(p.unpin ? ["--unpin"] : [])], ctx.mcpReq.signal, APPROVAL_WAIT_MS)))
 
   server.registerTool("buddytg_saved_delete", {
     description: "Delete one or more messages from Saved Messages only. Verifies every ID belongs to Saved Messages, then writes a copy to the local archive on the machine running this server, before deleting anything.",
@@ -262,7 +265,7 @@ export const buildServer = (run: CliRunner = cliRunner, options: ServerOptions =
     return run(
       ["file", "send", p.recipientId, path, "--confirm-telegram", ...(p.caption === undefined ? [] : ["--caption", p.caption])],
       ctx.mcpReq.signal,
-      15 * 60_000,
+      APPROVAL_WAIT_MS,
     )
   }))
 

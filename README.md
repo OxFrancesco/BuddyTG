@@ -130,6 +130,25 @@ always uses it.
 or recursive/directory upload. Regular accounts are preflighted against mtcute's 2000 MiB limit;
 Premium accounts use its 4000 MiB limit. Caption ceilings are also validated before upload.
 
+### Approve every message to other people
+
+```bash
+bun run buddytg approvals on
+```
+
+With approvals on, `send`, `reply`, `edit`, `pin` and `file send` show you the recipient and the exact
+text through your bot, and wait up to 9 minutes for you to tap **Send**. This covers the CLI, MCP and
+Pi. Saved Messages and your own bot's chat still go through at once. `--confirm-to` still checks the
+recipient, but no longer replaces the tap. `buddytg approvals off` needs a tap too.
+
+Only the button counts. A typed reply doesn't, because an agent signed in as you can type one. The bot
+token and chat come only from the secret store, never from the environment.
+
+Other tools can use the same prompt: `buddytg approve` shows the text on stdin and exits 0 only after
+you tap **Send**. It exits 3 when you decline or don't answer.
+
+This stops agents that use BuddyTG. A program running as your user can still read the session file.
+
 ### Download a file safely
 
 Download a single attachment by source peer and message ID, or paste a copied `t.me` message

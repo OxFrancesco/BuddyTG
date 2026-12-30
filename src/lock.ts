@@ -16,6 +16,8 @@ import { defaultSecretsDirectory, ensurePrivateDirectory } from "./keychain"
 
 export class InstanceLockError extends Schema.TaggedError<InstanceLockError>()("InstanceLockError", {
   message: Schema.String,
+  /** Another live process holds the lock, so trying again later can work. */
+  busy: Schema.optional(Schema.Boolean),
 }) {}
 
 /** A lock file younger than this may still be waiting for its PID to be written. */
@@ -76,6 +78,7 @@ const acquire = async (directory: string, name: string, busy: string) => {
       : owner.pid !== process.pid && isProcessAlive(owner.pid)
     if (live) {
       throw new InstanceLockError({
+        busy: true,
         message: `Another buddytg process${owner.pid === undefined ? "" : ` (pid ${owner.pid})`} is running: ${busy}. Wait for it to finish and try again.`,
       })
     }
@@ -142,5 +145,14 @@ export const holdInstanceLock = (
 export const botUpdatesLockName = (token: Redacted.Redacted<string>) =>
   `bot-${createHash("sha256").update(Redacted.value(token)).digest("hex").slice(0, 16)}`
 
-export const holdBotUpdatesLock = (token: Redacted.Redacted<string>) =>
-  holdInstanceLock(botUpdatesLockName(token), "it is already waiting for a Telegram answer from this bot")
+/** With `waitUntil`, queues behind the current holder. The wait is between attempts, so Ctrl+C ends it at once. */
+export const holdBotUpdatesLock = (token: Redacted.Redacted<string>, waitUntil = 0) => {
+  const attempt = holdInstanceLock(botUpdatesLockName(token), "it is already waiting for a Telegram answer from this bot")
+  const queue: typeof attempt = attempt.pipe(
+    Effect.catchIf(
+      (error) => error.busy === true && Date.now() < waitUntil,
+      () => Effect.sleep(500).pipe(Effect.andThen(Effect.suspend(() => queue))),
+    ),
+  )
+  return queue
+}

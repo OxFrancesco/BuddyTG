@@ -1,7 +1,9 @@
 import type { Dialog, Message, Peer } from "@mtcute/core"
 import { Console, Effect } from "effect"
 import { resolveSendTarget } from "./peer-target"
+import { revealLine } from "./permission-hook"
 import { savedMessageTags } from "./saved"
+import { approveSend } from "./send-approval"
 import { makeAuthedClient, saveSession, TelegramError, tg } from "./telegram"
 
 /**
@@ -244,6 +246,7 @@ export const reply = Effect.fn("reply")(function* (options: ReplyOptions) {
   if (!target) {
     return yield* new TelegramError({ message: `Message ${options.messageId} not found in that chat. Nothing sent.` })
   }
+  yield* approveSend(client, peer, `Reply to "${revealLine(target.text.slice(0, 200))}"?`, options.message)
   const sent = yield* tg(() => client.sendText(peer, options.message, { replyTo: target.id }))
   yield* saveSession(client)
   yield* Console.log(`Sent reply to message ${options.messageId} (message id ${sent.id}).`)
@@ -261,6 +264,7 @@ export const edit = Effect.fn("edit")(function* (options: EditOptions) {
   if (!target.isOutgoing && !(target.sender.type === "user" && target.sender.isSelf)) {
     return yield* new TelegramError({ message: `Message ${options.messageId} was not sent by this account. Nothing changed.` })
   }
+  yield* approveSend(client, peer, `Edit message ${options.messageId}? The new text:`, options.message)
   yield* tg(() => client.editMessage({ chatId: peer, message: target.id, text: options.message }))
   yield* saveSession(client)
   yield* Console.log(`Edited message ${options.messageId}.`)
@@ -274,6 +278,7 @@ export const pin = Effect.fn("pin")(function* (options: PinOptions) {
   if (!target) {
     return yield* new TelegramError({ message: `Message ${options.messageId} not found in that chat. Nothing changed.` })
   }
+  yield* approveSend(client, peer, `${options.unpin ? "Unpin" : "Pin"} message ${options.messageId}?`)
   if (options.unpin) yield* tg(() => client.unpinMessage({ chatId: peer, message: target.id }))
   else yield* tg(() => client.pinMessage({ chatId: peer, message: target.id, notify: false, bothSides: false }))
   yield* saveSession(client)

@@ -1,4 +1,4 @@
-import { Clock, Console, Effect, Option, Schema } from "effect"
+import { Clock, Console, Effect, Option, type Redacted, Schema } from "effect"
 import { botApi, BotError, BotMessage, BotUpdate, decodeChatId, loadBotChatId, loadBotToken, WebhookInfo } from "./bot"
 import { holdBotUpdatesLock } from "./lock"
 
@@ -130,11 +130,14 @@ export const matchAskUpdate = (
     readonly promptMessageId: number
     readonly nonce: string
     readonly choices: ReadonlyArray<AskChoice>
+    /** Ignore typed replies. A program signed in as the owner can type a reply, but not tap a button. */
+    readonly buttonsOnly?: boolean
   },
 ): { readonly answer: string; readonly callbackQueryId?: string } | undefined => {
   const message = update.message
   if (
-    message?.chat.id === expected.chatId
+    !expected.buttonsOnly
+    && message?.chat.id === expected.chatId
     && message.from?.id === expected.chatId
     && message.reply_to_message?.message_id === expected.promptMessageId
   ) {
@@ -176,18 +179,28 @@ const failOnUpdatesConflict = <A, R>(self: Effect.Effect<A, BotError, R>) =>
     ),
   )
 
-export const askViaTelegram = Effect.fn("askViaTelegram")(function* (options: AskOptions) {
-  const token = yield* loadBotToken
+export interface AskMode {
+  readonly buttonsOnly?: boolean
+  /** Queue behind another prompt for the same bot instead of failing. Waiting counts toward the timeout. */
+  readonly waitForTurn?: boolean
+  /** Use this bot instead of the configured one, which the environment can override. */
+  readonly bot?: { readonly token: Redacted.Redacted<string>; readonly chatId: Redacted.Redacted<string> }
+  readonly beforePrompt?: Effect.Effect<void, BotError>
+}
+
+export const askViaTelegram = Effect.fn("askViaTelegram")(function* (options: AskOptions, mode: AskMode = {}) {
+  const deadline = (yield* Clock.currentTimeMillis) + options.timeoutSeconds * 1_000
+  const token = mode.bot?.token ?? (yield* loadBotToken)
   if (!token) {
     return yield* askError("Telegram bot is not configured. Run `buddytg bot login` first.")
   }
-  const storedChatId = yield* loadBotChatId
+  const storedChatId = mode.bot?.chatId ?? (yield* loadBotChatId)
   if (!storedChatId) {
     return yield* askError("Telegram bot chat is not configured. Run `buddytg notify \"Ready\"` once.")
   }
   const chatId = yield* decodeChatId(storedChatId)
   // A bot has one update stream: a second local consumer would steal this prompt's answer.
-  yield* holdBotUpdatesLock(token)
+  yield* holdBotUpdatesLock(token, mode.waitForTurn ? deadline : undefined)
 
   const webhook = yield* botApi(token, "getWebhookInfo", {}, WebhookInfo, { timeoutMs: REQUEST_TIMEOUT_MS })
   if (webhook.url) {
@@ -205,6 +218,8 @@ export const askViaTelegram = Effect.fn("askViaTelegram")(function* (options: As
   }, Updates, { timeoutMs: REQUEST_TIMEOUT_MS }).pipe(failOnUpdatesConflict)
   const highestPendingId = maxUpdateId(pending)
   let offset = highestPendingId === undefined ? undefined : highestPendingId + 1
+
+  if (mode.beforePrompt) yield* mode.beforePrompt
 
   // Not Effect's Random: the nonce must come from a CSPRNG.
   const nonce = crypto.randomUUID().replaceAll("-", "").slice(0, 16)
@@ -234,7 +249,6 @@ export const askViaTelegram = Effect.fn("askViaTelegram")(function* (options: As
   )
 
   yield* Console.error("Waiting for a Telegram response…")
-  const deadline = (yield* Clock.currentTimeMillis) + options.timeoutSeconds * 1_000
   while ((yield* Clock.currentTimeMillis) < deadline) {
     const remainingSeconds = Math.max(1, Math.ceil((deadline - (yield* Clock.currentTimeMillis)) / 1_000))
     const timeout = Math.min(POLL_SECONDS, remainingSeconds)
@@ -257,6 +271,7 @@ export const askViaTelegram = Effect.fn("askViaTelegram")(function* (options: As
         promptMessageId: promptMessage.message_id,
         nonce,
         choices: options.choices,
+        ...(mode.buttonsOnly ? { buttonsOnly: true } : {}),
       })
       if (!match) continue
 

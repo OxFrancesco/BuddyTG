@@ -15,10 +15,10 @@ import {
   type FileSendCommand,
 } from "./file-transfer"
 import { resolveSendTarget } from "./peer-target"
-import { askViaTelegram } from "./ask"
 import { revealLine } from "./permission-hook"
 import { prompt } from "./prompt"
 import { tryPromiseSettled } from "./settled"
+import { needsApproval, requireTap } from "./send-approval"
 import { makeAuthedClient, saveSession, tg } from "./telegram"
 
 export class FileTransferError extends Schema.TaggedError<FileTransferError>()("FileTransferError", {
@@ -43,8 +43,6 @@ const describePeer = (peer: Peer, escape: (text: string) => string = escapeTermi
   return `${escape(peer.displayName)}${username} [${kind}, id ${peer.id}]`
 }
 
-const MAX_TELEGRAM_CONFIRMATION_LENGTH = 4_000
-
 /**
  * The owner approves in Telegram, after BuddyTG has resolved the recipient and
  * opened the file, so the message names exactly what will be sent.
@@ -65,21 +63,7 @@ const confirmInTelegram = Effect.fn("confirmInTelegram")(function* (manifest: {
     `Size: ${formatBytes(manifest.size)} (${manifest.size} bytes)`,
     `Caption: ${manifest.caption === undefined ? "(none)" : revealLine(JSON.stringify(manifest.caption))}`,
   ].join("\n")
-  if (question.length > MAX_TELEGRAM_CONFIRMATION_LENGTH) {
-    return yield* new FileTransferError({ message: "The upload details are too long to confirm in Telegram. No file bytes were uploaded." })
-  }
-  const answer = yield* askViaTelegram({
-    question,
-    choices: [
-      { value: "send", label: "Send file" },
-      { value: "cancel", label: "Don't send" },
-    ],
-    timeoutSeconds: 300,
-    silent: false,
-  })
-  if (answer !== "send") {
-    return yield* new FileTransferError({ message: "Not sent: declined in Telegram. No file bytes were uploaded." })
-  }
+  yield* requireTap({ text: question, yes: "Send file", no: "Don't send" })
 })
 
 const confirmPeer = Effect.fn("confirmPeer")(function* (options: {
@@ -202,9 +186,9 @@ export const sendFileCommand = Effect.fn("sendFileCommand")(function* (options: 
     ].join("\n"),
   )
 
-  if (options.confirmTelegram) {
-    yield* confirmInTelegram({ recipient, path: source.path, telegramName, size: source.size, caption: options.caption })
-  } else {
+  // `--confirm-to` proves the right recipient, not the owner's consent, so it never replaces the tap.
+  const mustApprove = yield* needsApproval(recipient)
+  if (options.confirmTo !== undefined || !(options.confirmTelegram || mustApprove)) {
     yield* confirmPeer({
       provided: options.confirmTo,
       actual: recipient.id,
@@ -212,6 +196,9 @@ export const sendFileCommand = Effect.fn("sendFileCommand")(function* (options: 
       label: "recipient",
       cancellation: "No file bytes were uploaded.",
     })
+  }
+  if (options.confirmTelegram || mustApprove) {
+    yield* confirmInTelegram({ recipient, path: source.path, telegramName, size: source.size, caption: options.caption })
   }
   yield* fileIo(() => assertUploadSourceUnchanged(source))
 

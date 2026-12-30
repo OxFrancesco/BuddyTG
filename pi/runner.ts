@@ -4,6 +4,8 @@ import { fileURLToPath } from "node:url"
 const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url))
 /** The BuddyTG package root, a directory only the owner controls. */
 export const PACKAGE_ROOT = fileURLToPath(new URL("..", import.meta.url))
+/** Same value as src/send-approval.ts, which this file must not load. */
+const NOT_APPROVED_EXIT_CODE = 3
 export const OUTPUT_LIMIT = 24 * 1024
 
 /** Used only by the MCP HTTP server; a CLI child never needs them. */
@@ -57,6 +59,7 @@ export async function runProcess(argv: string[], signal?: AbortSignal, timeoutMs
     child.on("close", (code) => {
       cleanup()
       if (stopped) return reject(new Error("BuddyTG cancelled or timed out. If sending, delivery is unknown; do not retry automatically."))
+      if (code === NOT_APPROVED_EXIT_CODE) return reject(new Error("Not sent: the user did not approve this in Telegram. Do not retry and do not send it another way; ask the user."))
       if (code !== 0) return reject(new Error("BuddyTG failed. Check authentication with the standalone CLI. If sending, delivery may be unknown; do not retry automatically. Diagnostics withheld to protect credentials."))
       const output = Buffer.concat(chunks).toString("utf8")
         .replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, "")
