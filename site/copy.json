@@ -11,9 +11,9 @@
   "demo_after_a": "Received \"Deploy to Staging\" from Telegram. Pushing the migration branch to staging.",
   "demo_after_b": "Received \"Keep It Local\" from Telegram. Leaving the changes on your machine.",
   "setup_title": "Set up BuddyTG",
-  "setup_note": "Run `buddytg status` to check what is configured and see the command for anything missing.",
+  "setup_note": "Run `buddytg status` to check what is configured and see the command for anything missing. Run `buddytg approvals on` to make messages to other people wait for your tap in Telegram.",
   "mcp_title": "MCP tools",
-  "mcp_text": "Your client starts BuddyTG over stdio. When a call fails, BuddyTG returns the reason. It says \"Nothing was sent or changed\" only when it knows that. Otherwise it tells the agent not to retry on its own, because the message may have arrived.",
+  "mcp_text": "Failed calls return the reason only when safe, including Telegram's wait in seconds. Connection, secret storage, and most file errors stay hidden because they could hold secrets. BuddyTG says \"Nothing was sent or changed\" only when it knows that.",
   "mcp_remote_title": "Remote access over HTTP",
   "mcp_remote_text": "Connect remote clients over Streamable HTTP behind Log in with Telegram. Reading tools stay off unless you pass `--allow-read`, and local file uploads are never available over HTTP.",
   "hook_title": "Approve agent actions from Telegram",
@@ -196,7 +196,7 @@
     {
       "icon": "message",
       "title": "Agent Text Messages",
-      "text": "BuddyTG does not hold text messages sent by an agent through MCP for approval. Your MCP client decides whether to ask you first, based on its own settings."
+      "text": "Approvals are off by default, so BuddyTG does not hold text messages and your MCP client decides whether to ask. After `buddytg approvals on`, messages, replies, edits, pins, and files to others wait for a Telegram Send button tap. Turning approvals off needs a tap."
     },
     {
       "icon": "eye",
@@ -211,7 +211,7 @@
     {
       "icon": "leave",
       "title": "Logging Out",
-      "text": "Running `buddytg logout` ends your Telegram session and deletes every stored secret from your machine."
+      "text": "`buddytg logout` deletes every stored secret and asks Telegram to end the session. If your computer is offline, the session stays listed in Telegram under Settings, Devices, where you can end it."
     }
   ],
   "install_note": "The script downloads one binary for macOS or glibc Linux, checks its SHA-256 checksum, and puts it in `~/.local/bin`. It works on arm64 and x64 without Bun or Node.",

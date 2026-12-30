@@ -149,7 +149,7 @@ Premium accounts use its 4000 MiB limit. Caption ceilings are also validated bef
 ### Approve every message to other people
 
 ```bash
-bun run buddytg approvals on
+buddytg approvals on
 ```
 
 With approvals on, `send`, `reply`, `edit`, `pin` and `file send` show you the recipient and the exact
@@ -419,8 +419,10 @@ buddytg hook add claude --print
 `buddytg hook add claude` edits `~/.claude/settings.json`, or `$CLAUDE_CONFIG_DIR/settings.json` when
 `CLAUDE_CONFIG_DIR` is set. `buddytg hook add codex` edits `~/.codex/hooks.json`, or
 `$CODEX_HOME/hooks.json` when `CODEX_HOME` is set. It keeps everything else in the file and leaves
-a file that is not plain JSON unchanged. In Claude Code, start a new session to use the hook. In
-Codex, open `/hooks` once to trust it.
+a file that is not plain JSON unchanged. Running it again repairs a BuddyTG hook whose program no
+longer exists. If the existing hook has a `matcher`, the command does not add a second hook and
+reports which tools it covers. In Claude Code, start a new session to use the hook. In Codex, open
+`/hooks` once to trust it.
 
 When an agent asks for permission, the hook runs `buddytg hook permission`, waits for your Telegram
 button tap, and returns the `PermissionRequest` allow or deny decision. If Telegram is not
@@ -467,10 +469,12 @@ current Claude Code and Claude Desktop builds work today.
 
 Every tool call starts a fresh CLI process. That process reads the session from the secret store,
 does one thing and exits, so nothing carries over between requests. When a call fails, BuddyTG
-returns the reason, such as not logged in, message not found, or a Telegram API error. It adds
-`Nothing was sent or changed` only when it knows the command stopped before sending or changing
-anything. Otherwise it tells the agent not to retry automatically, because a send may already have
-arrived. Raw stderr and any diagnostics that could hold a secret stay hidden.
+returns the reason only when it is safe to share, such as not logged in, message not found, or a
+Telegram API error. When Telegram asks for a wait, the agent gets the number of seconds. Connection
+errors, secret storage errors, most file errors, and raw stderr stay hidden because they could hold
+a secret. Those calls return a generic failure. BuddyTG adds `Nothing was sent or changed` only when
+it knows the command stopped before sending or changing anything. Otherwise it tells the agent not
+to retry automatically, because a send may already have arrived.
 
 | Tool | Does |
 | --- | --- |
@@ -509,7 +513,8 @@ buddytg mcp config
 ```
 
 `buddytg mcp add` registers whichever BuddyTG copy you run it from, whether the installed binary or
-a source checkout.
+a source checkout. `buddytg mcp add cursor` keeps settings such as `env` in an existing `buddytg`
+entry, and refuses if that entry is a remote `url` server.
 
 **Remote, over Streamable HTTP with Log in with Telegram.** Run this behind a stable HTTPS hostname,
 for example a Cloudflare named tunnel pointing at `127.0.0.1:8790`:
@@ -653,8 +658,8 @@ Keep command behavior and examples in this README aligned with `src/help.ts`.
 
 Update `version` in `package.json`, then push a matching tag such as `v1.1.0`. The Release workflow
 runs typecheck and tests, builds four archives for `darwin-arm64`, `darwin-x64`, `linux-arm64`,
-and `linux-x64` with `SHA256SUMS`, verifies the install script on Linux x64 and arm64, and
-publishes the GitHub Release.
+and `linux-x64` with `SHA256SUMS`, verifies the install script on Linux x64 and arm64, installs and
+starts both Mac builds on a Mac, and publishes the GitHub Release. A manual run never publishes.
 
 ### Project structure
 
@@ -673,6 +678,7 @@ publishes the GitHub Release.
 | `src/mtproto-transport.ts` | TCP vs WebSocket MTProto selection (Linux defaults to WebSocket) |
 | `src/bot.ts` | Telegram Bot API calls and bot target loading |
 | `src/ask.ts` | Correlated Force Reply/inline-button questions and long polling |
+| `src/send-approval.ts` | Telegram button approvals for outgoing messages, `approvals`, and `approve` |
 | `src/hook-add.ts` | Installs or prints `PermissionRequest` hooks for Claude Code and Codex |
 | `src/permission-hook.ts` | Shared Codex/Claude permission-hook input and decision mapping |
 | `src/mcp/clients.ts` | Adds BuddyTG to Claude Code, Codex, Cursor, and VS Code, or prints MCP JSON config |

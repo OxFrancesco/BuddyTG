@@ -194,7 +194,7 @@ export const GROUPS: ReadonlyArray<CommandGroup> = [
         summary: "Make messages to other people wait for your tap",
         notes: [
           "Your bot shows the recipient and the exact text, and waits up to 9 minutes for you to tap Send. Saved Messages and your own bot's chat go through at once.",
-          "Without on or off, it says which one is set. Turning it off needs a tap too.",
+          "Without on or off, it prints whether approvals are on or off. Turning approvals off needs a tap too.",
         ],
         examples: ["buddytg approvals on", "buddytg approvals"],
       },
@@ -202,7 +202,7 @@ export const GROUPS: ReadonlyArray<CommandGroup> = [
         name: "approve",
         summary: "Show the text on stdin in Telegram and wait for Send",
         options: [["--timeout <seconds>", "How long to wait (default 540, 5 to 3600)"]],
-        notes: ["Exits 0 only after you tap Send. Exits 3 when you decline or don't answer."],
+        notes: ["Exits 0 only after you tap Send. Exits 3 when you decline or do not answer."],
         examples: ["buddytg approve < message.txt"],
       },
       {
