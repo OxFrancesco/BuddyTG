@@ -10,7 +10,7 @@
   --duration-ui: 200ms;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --gutter: 32px;
-  scroll-padding-top: 88px;
+  scroll-padding-top: 64px;
   -webkit-text-size-adjust: 100%;
 }
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; scrollbar-width: none; }

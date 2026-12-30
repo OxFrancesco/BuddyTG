@@ -13,7 +13,7 @@
   "setup_title": "Set up BuddyTG",
   "setup_note": "Run `buddytg status` to check what is configured and see the command for anything missing. Run `buddytg approvals on` to make messages to other people wait for your tap in Telegram.",
   "mcp_title": "MCP tools",
-  "mcp_text": "Failed calls return the reason only when safe, including Telegram's wait in seconds. Connection, secret storage, and most file errors stay hidden because they could hold secrets. BuddyTG says \"Nothing was sent or changed\" only when it knows that.",
+  "mcp_text": "Your MCP client starts BuddyTG as a local process and gives your agent Telegram tools. When a call fails, the agent gets the reason if it is safe to share.",
   "mcp_remote_title": "Remote access over HTTP",
   "mcp_remote_text": "Connect remote clients over Streamable HTTP behind Log in with Telegram. Reading tools stay off unless you pass `--allow-read`, and local file uploads are never available over HTTP.",
   "hook_title": "Approve agent actions from Telegram",
