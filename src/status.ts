@@ -1,6 +1,7 @@
 import { Console, Effect } from "effect"
 import { loadBotChatId, loadBotToken } from "./bot"
 import { Keychain } from "./keychain"
+import { approvalsOn } from "./send-approval"
 import { KC_SESSION, loadApiCredentials } from "./telegram"
 import { VERSION } from "./version"
 
@@ -11,12 +12,14 @@ export const status = Effect.fn("status")(function* (options: { readonly json: b
   const token = (yield* loadBotToken) !== null
   // `notify` stores the chat ID, and approvals and `ask` need it.
   const bot = token && (yield* loadBotChatId) !== null
-  if (options.json) return yield* Console.log(JSON.stringify({ version: VERSION, account, bot }))
+  const approvals = yield* approvalsOn
+  if (options.json) return yield* Console.log(JSON.stringify({ version: VERSION, account, bot, approvals }))
 
   const rows = [
     ["Account", account ? "Logged in" : "Not logged in. Run `buddytg login`"],
     ["Bot", bot ? "Ready" : token ? "Not linked to you yet. Run `buddytg notify Ready`" : "Not set up. Run `buddytg bot login`"],
+    ["Approvals", approvals ? "On. Messages to other people wait for your tap" : "Off. Agents can message people without asking. Run `buddytg approvals on`"],
     ["MCP", "Add it to an agent with `buddytg mcp add claude`"],
   ] as const
-  yield* Console.log([`BuddyTG ${VERSION}`, "", ...rows.map(([name, text]) => `  ${name.padEnd(9)}${text}`)].join("\n"))
+  yield* Console.log([`BuddyTG ${VERSION}`, "", ...rows.map(([name, text]) => `  ${name.padEnd(11)}${text}`)].join("\n"))
 })

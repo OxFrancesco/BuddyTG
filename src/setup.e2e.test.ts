@@ -97,7 +97,7 @@ test("failures an agent sees carry the wait and never claim more than is known",
 })
 
 test("status says what is missing and never prints a stored value", async () => {
-  expect(JSON.parse((await cli("status", "--json")).stdout)).toEqual({ version: VERSION, account: false, bot: false })
+  expect(JSON.parse((await cli("status", "--json")).stdout)).toEqual({ version: VERSION, account: false, bot: false, approvals: false })
   await writeFile(join(home, "secrets", "bot-token"), "111111:DUMMY", { mode: 0o600 })
   const partial = await cli("status")
   expect(partial.stdout).toContain("Not logged in. Run `buddytg login`")
