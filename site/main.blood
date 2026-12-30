@@ -1,0 +1,28 @@
+/// Writes tg.buddytools.org into a folder: `blood run site.main -- dist`.
+/// The words are in copy.json, the look in assets/, the markup in page.blood.
+namespace site
+
+pub fn main() fails { std.sys.IoError, std.Malformed, std.json.Bad, html.Error } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        let out = if args.len() > 0 { args[0].clone() } else { "dist" }
+        std.sys.Fs.make_dir_all("${out}/fonts")?
+
+        let copy = std.json.decode<Copy>(std.sys.Fs.read_text("copy.json")?)?
+        std.sys.write_text("${out}/index.html", page(copy)?.as_str())?
+        std.sys.write_text("${out}/card.html", card(copy)?.as_str())?
+        std.sys.write_text("${out}/favicon.svg", favicon())?
+        std.sys.write_text("${out}/dither.svg", dither(48))?
+
+        let tokens = std.sys.Fs.read_text("assets/ttheme.tokens.css")?
+        let styles = std.sys.Fs.read_text("assets/styles.css")?
+        std.sys.write_text("${out}/styles.css", "${tokens}\n${styles}")?
+        std.sys.Fs.write("${out}/page.js", std.sys.Fs.read("assets/page.js")?)?
+        for file in std.sys.Fs.list("assets/fonts")? {
+            std.sys.Fs.write("${out}/fonts/${file.name}", std.sys.Fs.read("assets/fonts/${file.name}")?)?
+        }
+        for file in std.sys.Fs.list("public")? {
+            std.sys.Fs.write("${out}/${file.name}", std.sys.Fs.read("public/${file.name}")?)?
+        }
+    }
+}

@@ -20,7 +20,10 @@ import { collectChatRows, parseChatsArgs, type ChatsOptions } from "./chats"
 import { downloadFileCommand, sendFileCommand } from "./file-commands"
 import { escapeTerminalText, parseFileCommand } from "./file-transfer"
 import { edit, history, parseEditArgs, parseHistoryArgs, parsePinArgs, parseReplyArgs, parseSearchArgs, parseUnreadArgs, pin, reply, search, unread } from "./messages"
+import { findCommand, helpFor, overview, suggest } from "./help"
 import { Keychain } from "./keychain"
+import { hookAdd, parseHookAddArgs } from "./hook-add"
+import { configJson, mcpAdd, parseMcpAddArgs } from "./mcp/clients"
 import { KC_LOGIN_CLIENT_ID, KC_LOGIN_CLIENT_SECRET, KC_MCP_SECRET, runHttp, runStdio } from "./mcp/serve"
 import { resolveSendTarget } from "./peer-target"
 import { approvals, approveSend, approveStdin, KC_APPROVE_SENDS, parseApproveArgs } from "./send-approval"
@@ -34,6 +37,7 @@ import {
 import { prompt, promptSecret } from "./prompt"
 import { runMain } from "./run-main"
 import { parseSavedCommand, runSavedCommand } from "./saved"
+import { status } from "./status"
 import {
   KC_API_HASH,
   KC_API_ID,
@@ -44,114 +48,22 @@ import {
   saveSession,
   tg,
 } from "./telegram"
+import { VERSION } from "./version"
 
 class UsageError extends Schema.TaggedError<UsageError>()("UsageError", {
   message: Schema.String,
 }) {}
 
-const usage = `BuddyTG — local Telegram automation and safe transfers
-
-Usage:
-  buddytg login                  Log in by scanning a QR code from the Telegram app (default)
-  buddytg login --phone          Log in with phone number + code instead
-  buddytg send <peer> <message>  Send a message ("me", @username, phone number,
-                                 chat/group ID from \`buddytg chats\`, or t.me link)
-  buddytg reply <peer> <message-id> <message>
-                                 Reply to one message (fails if it no longer exists)
-  buddytg edit <peer> <message-id> <message>
-                                 Replace the text of a message you sent
-  buddytg pin <peer> <message-id>
-                                 Pin one message without notifying the chat
-     --unpin                Unpin it instead
-  buddytg history <peer>         Print recent messages as JSON lines, oldest first
-     --limit <n>            Messages to read (default: 20; max: 100)
-     --before <message-id>  Only messages older than this one, for paging
-  buddytg search <query>         Search messages in all chats, as JSON lines
-     --chat <peer>          Search one chat only
-     --limit <n>            Max results (default: 20; max: 50)
-  buddytg unread                 List chats with unread messages among the 500 most recent, as JSON lines
-     --limit <n>            Max chats (default: 20; max: 100)
-     --skip-archived        Leave out archived chats
-  buddytg export <directory>     Export full chat history to JSON lines files, through
-                                 Telegram's data export session (resumable)
-     --limit <n>            Only the n most recently active chats
-     --channels             Include broadcast channels
-  buddytg file send <peer> <path>  Send one local file after exact recipient confirmation
-     --caption <text>        Add a caption
-     --as <document|photo>   Preserve exact bytes (default), or send a validated native photo
-     --reply-to <message-id> Reply to a message, or post in a topic (a topic's id is its first message)
-     --confirm-to <id>       Non-interactive confirmation; must match the resolved recipient ID
-     --confirm-telegram      Ask for approval in Telegram (via your bot) instead of the terminal
-  buddytg file download <peer> <message-id> --to <directory>
-                                 Download one message attachment without overwriting
-  buddytg file download <t.me-message-link> --to <directory>
-                                 Download directly from a copied Telegram message link
-     --name <filename>       Choose a plain destination filename
-     --max-size <size>       Download ceiling (default: 2GiB; max: 4000MiB)
-     --confirm-from <id>     Non-interactive confirmation; must match the resolved source ID
-  buddytg chats [query]          List your chats/groups/channels with their IDs
-     --limit <n>            Max matching dialogs to list (default: 50)
-     --archived             Include archived chats
-  buddytg bookmarks [file]       Export all Saved Messages to a new markdown file (default: saved-messages.md)
-     --download-media       Also download media files next to the export
-  buddytg saved delete <message-id> [message-id...]
-                                 Delete one or more messages from Saved Messages only (a copy is archived first)
-  buddytg saved archive          Copy new or changed Saved Messages into the local archive
-     --domain <domain>      Only messages with links to this domain (e.g. x.com)
-  buddytg saved archived         List archived Saved Messages, newest first, from this machine only
-     --domain <domain>      Only messages with links to this domain
-     --deleted              Only messages deleted from Telegram
-     --limit <n>            Max records (default: 50, max: 1000)
-  buddytg saved label <message-id> <tag>
-                                 Add a label tag to a Saved Message (emoji, custom:<id>, or existing label name)
-     --title <name>         Also set or update the tag's label name (max 12 chars)
-     --replace              Replace existing labels on that message instead of adding
-  buddytg saved label <message-id> --remove <tag>
-                                 Remove one label tag from a Saved Message
-  buddytg saved label <message-id> --clear
-                                 Remove all label tags from a Saved Message
-  buddytg saved labels           List Saved Messages labels with their tags, names, and counts
-  buddytg saved labels rename <tag> <title>
-                                 Set or update the label name for a tag (max 12 chars)
-  buddytg saved labels unname <tag>
-                                 Clear the label name for a tag
-  buddytg approvals [on|off]     Show or change whether messages to other people wait for your
-                                 tap in Telegram. Turning it off needs a tap too
-  buddytg approve                Show the text on stdin in Telegram with Send and Don't send
-                                 buttons. Exits 0 only after you tap Send
-     --timeout <seconds>    Default: 540
-  buddytg bot login              Set up your notification bot (token from @BotFather)
-  buddytg notify <message>       Notify yourself via your own bot (real push notification)
-     --html                 Parse message as HTML (<b>, <i>, <code>, <a href>, <tg-spoiler>...)
-     --markdown             Parse message as MarkdownV2 (*bold*, _italic_, \`code\`, [link](url)...)
-     --silent               Deliver without sound
-  buddytg ask <question>         Ask in Telegram and print the correlated reply to stdout
-     --option <value>=<label>  Add an inline response button (repeatable, max 8)
-     --timeout <seconds>      Wait up to this many seconds (default: 540; max: 86400)
-     --silent                 Deliver the question without sound
-  buddytg hook permission        Handle a Codex/Claude PermissionRequest via Telegram
-  buddytg mcp                    Run a stateless MCP server on stdio (protocol 2026-07-28)
-  buddytg mcp http               Run it over Streamable HTTP with Log in with Telegram
-     --port <n>               Listen port (default: 8790)
-     --host <addr>            Listen address (default: 127.0.0.1)
-     --allow-plaintext        Allow a non-loopback --host without TLS (tokens cross the network in cleartext)
-     --allow-read             Also expose history, search and unread (off by default over HTTP)
-     --url <origin>           Public origin behind a tunnel, e.g. https://buddytg.example.com
-  buddytg mcp setup              Store the Login Widget client secret from @BotFather
-  buddytg mcp revoke             Rotate the MCP signing secret, revoking every client and token
-  buddytg whoami                 Show the currently logged-in account
-  buddytg logout                 Log out and remove all stored secrets
-
-Setup:
-  Get your api_id/api_hash from https://my.telegram.org/apps
-  (asked once during login and stored in the local secret store, or set TG_API_ID / TG_API_HASH)
-  Linux uses WebSocket MTProto by default (set BUDDYTG_TRANSPORT=tcp to force TCP)`
-
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
-/** Pure argv parsers throw; their messages become the CLI error. */
+/** Pure argv parsers throw; their messages become the CLI error, with the way to its help. */
 const parseArgs = <A>(parse: () => A) =>
-  Effect.try({ try: parse, catch: (error) => new UsageError({ message: messageOf(error) }) })
+  Effect.try({
+    try: parse,
+    catch: (error) => new UsageError({
+      message: `${messageOf(error)}\nRun \`buddytg help ${findCommand([cmd!, ...rest])?.name ?? cmd}\` for options and examples.`,
+    }),
+  })
 
 /**
  * The stored bot chat ID is the approval recipient and the MCP sign-in allowlist.
@@ -311,7 +223,13 @@ const notify = Effect.fn("notify")(function* (
 ) {
   // 1. Bot token (one-time setup via `buddytg bot login`)
   let token = yield* loadBotToken
-  if (!token) token = yield* botLogin
+  if (!token) {
+    // An agent or a script cannot answer the token prompt.
+    if (process.stdin.isTTY !== true) {
+      return yield* new UsageError({ message: "The bot is not set up. Run `buddytg bot login` in a terminal." })
+    }
+    token = yield* botLogin
+  }
 
   // 2. Your chat id — reuse the logged-in user session if we don't have it yet
   const chatId = yield* decodeChatId(yield* ensureBotChatId)
@@ -459,18 +377,40 @@ const [cmd, ...rest] = process.argv.slice(2)
 const flags = rest.filter((a) => a.startsWith("--"))
 const args = rest.filter((a) => !a.startsWith("--"))
 
-// Help goes to stdout when asked for; after a bad command it goes to stderr, since stdout is data.
-const showUsage = cmd
-  ? Console.error(usage).pipe(Effect.andThen(Effect.fail(new UsageError({ message: `Unknown command: ${cmd}` }))))
-  : Console.log(usage)
+/** A command with missing or wrong arguments shows its own help; an unknown one suggests a name. */
+const badCommand = () => {
+  const text = helpFor([cmd!, ...rest])
+  if (text) return new UsageError({ message: `Missing or unknown arguments for \`${findCommand([cmd!, ...rest])?.name ?? cmd}\`.\n\n${text}` })
+  const guess = suggest(cmd!)
+  return new UsageError({
+    message: `Unknown command: ${cmd}.${guess ? ` Did you mean \`${guess}\`?` : ""} Run \`buddytg help\` to list them all.`,
+  })
+}
 
-// `send`, `notify` and `ask` take free text, so `--help` after those is part of the message.
+/** These take free text, where a trailing `--help` can be part of the message. */
+const FREE_TEXT = new Set(["send", "reply", "edit", "notify", "ask"])
+const isHelpFlag = (token: string | undefined) => token === "--help" || token === "-h"
 const wantsHelp =
-  cmd === "help" || cmd === "--help" || cmd === "-h" || (cmd === "file" && rest.at(-1) === "--help")
+  cmd === "help" || isHelpFlag(cmd) || (isHelpFlag(rest.at(-1)) && (rest.length === 1 || !FREE_TEXT.has(cmd!)))
+
+const showHelp = Effect.suspend(() => {
+  const words = (cmd === "help" ? rest : [cmd, ...rest]).filter((word): word is string => word !== undefined && !word.startsWith("-"))
+  if (words.length === 0) return Console.log(overview())
+  const text = helpFor(words)
+  return text ? Console.log(text) : Effect.fail(new UsageError({ message: `Unknown command: ${words.join(" ")}. Run \`buddytg help\` to list them all.` }))
+})
 
 const command = (): Effect.Effect<unknown, unknown, Keychain> => {
-  if (wantsHelp) return Console.log(usage)
+  if (cmd === undefined) return Console.log(overview())
+  if (wantsHelp) return showHelp
   switch (cmd) {
+    case "--version":
+    case "-v":
+    case "version":
+      return Console.log(VERSION)
+    case "status":
+      if (rest.every((token) => token === "--json")) return status({ json: rest.length > 0 })
+      break
     case "login":
       return login(flags.includes("--phone"))
     case "send":
@@ -521,6 +461,7 @@ const command = (): Effect.Effect<unknown, unknown, Keychain> => {
     case "approve":
       return parseArgs(() => parseApproveArgs(rest)).pipe(Effect.flatMap(approveStdin))
     case "hook":
+      if (rest[0] === "add") return parseArgs(() => parseHookAddArgs(rest.slice(1))).pipe(Effect.flatMap(hookAdd))
       if (args[0] === "permission") return permissionHook
       break
     case "chats":
@@ -534,6 +475,8 @@ const command = (): Effect.Effect<unknown, unknown, Keychain> => {
       if (rest[0] === "http") {
         return parseArgs(() => parseHttpOptions(rest.slice(1))).pipe(Effect.flatMap((options) => runHttp(options)))
       }
+      if (rest[0] === "add") return parseArgs(() => parseMcpAddArgs(rest.slice(1))).pipe(Effect.flatMap(mcpAdd))
+      if (rest[0] === "config" && rest.length === 1) return Effect.suspend(() => Console.log(configJson()))
       if (rest[0] === "setup" && rest.length === 1) return mcpSetup
       if (rest[0] === "revoke" && rest.length === 1) return mcpRevoke
       break
@@ -542,7 +485,7 @@ const command = (): Effect.Effect<unknown, unknown, Keychain> => {
     case "logout":
       return logout
   }
-  return showUsage
+  return Effect.suspend(() => Effect.fail(badCommand()))
 }
 
 runMain(Effect.suspend(command).pipe(Effect.provide(Keychain.layer)))

@@ -2,6 +2,7 @@ import { TelegramClient } from "@mtcute/bun"
 import { MemoryStorage, tl } from "@mtcute/core"
 import { Config, Effect, Option, Redacted, Schema, SchemaGetter as Getter } from "effect"
 import { Keychain } from "./keychain"
+import { PublicError } from "./public-error"
 import { createMtprotoTransport, selectMtprotoTransport } from "./mtproto-transport"
 
 export const KC_SESSION = "session"
@@ -12,6 +13,8 @@ export class TelegramError extends Schema.TaggedError<TelegramError>()("Telegram
   message: Schema.String,
   /** MTProto RPC error text such as SESSION_PASSWORD_NEEDED, when Telegram returned one. */
   rpcText: Schema.optional(Schema.String),
+  /** BuddyTG wrote the message and stopped before sending, so an agent may see it. */
+  authored: Schema.optional(Schema.Boolean),
 }) {}
 
 export class NotLoggedInError extends Schema.TaggedError<NotLoggedInError>()("NotLoggedInError", {}) {
@@ -29,6 +32,7 @@ const toTelegramError = (error: unknown) =>
   new TelegramError({
     message: error instanceof Error ? error.message : String(error),
     ...(tl.RpcError.is(error) ? { rpcText: error.text } : {}),
+    ...(error instanceof PublicError ? { authored: true } : {}),
   })
 
 /** Wrap one mtcute call. The signal aborts when the fiber is interrupted (Ctrl+C). */

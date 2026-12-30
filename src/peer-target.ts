@@ -1,5 +1,6 @@
 import type { tl } from "@mtcute/bun"
 import { getMarkedPeerId, links } from "@mtcute/bun/utils.js"
+import { PublicError } from "./public-error"
 
 interface SendTargetClient {
   findDialogs(id: number): Promise<ReadonlyArray<{ peer: { inputPeer: tl.TypeInputPeer } }>>
@@ -69,17 +70,17 @@ const toUsernameTarget = (username: string | undefined): SendTarget | null => {
 
 const toPrivateChannelTarget = (rawChannelId: string | null | undefined): SendTarget => {
   if (rawChannelId === undefined || rawChannelId === null || !/^\d+$/.test(rawChannelId)) {
-    throw new Error(`Invalid Telegram private channel ID: ${rawChannelId ?? "missing"}`)
+    throw new PublicError(`Invalid Telegram private channel ID: ${rawChannelId ?? "missing"}`)
   }
 
   const channelId = Number(rawChannelId)
   if (!Number.isSafeInteger(channelId) || channelId <= 0) {
-    throw new Error(`Invalid Telegram private channel ID: ${rawChannelId}`)
+    throw new PublicError(`Invalid Telegram private channel ID: ${rawChannelId}`)
   }
 
   const markedChannelId = getMarkedPeerId(channelId, "channel")
   if (!Number.isSafeInteger(markedChannelId)) {
-    throw new Error(`Invalid Telegram private channel ID: ${rawChannelId}`)
+    throw new PublicError(`Invalid Telegram private channel ID: ${rawChannelId}`)
   }
   return { type: "dialog", id: markedChannelId }
 }
@@ -101,7 +102,7 @@ const parseTmeTarget = (target: string, rawTarget: string): SendTarget => {
         segments.length > 4 ||
         segments.slice(2).some((segment) => !/^\d+$/.test(segment))
       ) {
-        throw new Error(`Unsupported Telegram link: ${rawTarget}`)
+        throw new PublicError(`Unsupported Telegram link: ${rawTarget}`)
       }
       return toPrivateChannelTarget(second)
 
@@ -114,7 +115,7 @@ const parseTmeTarget = (target: string, rawTarget: string): SendTarget => {
       ) {
         return previewTarget
       }
-      throw new Error(`Unsupported Telegram link: ${rawTarget}`)
+      throw new PublicError(`Unsupported Telegram link: ${rawTarget}`)
     }
 
     case "boost": {
@@ -123,13 +124,13 @@ const parseTmeTarget = (target: string, rawTarget: string): SendTarget => {
       if (segments.length === 1 && url.searchParams.has("c")) {
         return toPrivateChannelTarget(url.searchParams.get("c"))
       }
-      throw new Error(`Unsupported Telegram link: ${rawTarget}`)
+      throw new PublicError(`Unsupported Telegram link: ${rawTarget}`)
     }
 
     default: {
       const publicTarget = toUsernameTarget(route)
       if (publicTarget) return publicTarget
-      throw new Error(`Unsupported Telegram link: ${rawTarget}`)
+      throw new PublicError(`Unsupported Telegram link: ${rawTarget}`)
     }
   }
 }
@@ -137,7 +138,7 @@ const parseTmeTarget = (target: string, rawTarget: string): SendTarget => {
 const parseSendTarget = (rawTarget: string): SendTarget => {
   if (/^-?\d+$/.test(rawTarget)) {
     const id = Number(rawTarget)
-    if (!Number.isSafeInteger(id)) throw new Error(`Invalid Telegram peer ID: ${rawTarget}`)
+    if (!Number.isSafeInteger(id)) throw new PublicError(`Invalid Telegram peer ID: ${rawTarget}`)
     return { type: "dialog", id }
   }
 
@@ -159,7 +160,7 @@ export const resolveSendTarget = async (
   switch (target.type) {
     case "dialog": {
       const [dialog] = await client.findDialogs(target.id)
-      if (!dialog) throw new Error(`Telegram dialog not found: ${rawTarget}`)
+      if (!dialog) throw new PublicError(`Telegram dialog not found: ${rawTarget}. List chat IDs with \`buddytg chats\`.`)
       return dialog.peer.inputPeer
     }
     case "invite": {

@@ -18,6 +18,7 @@ export class InstanceLockError extends Schema.TaggedError<InstanceLockError>()("
   message: Schema.String,
   /** Another live process holds the lock, so trying again later can work. */
   busy: Schema.optional(Schema.Boolean),
+  authored: Schema.optional(Schema.Boolean),
 }) {}
 
 /** A lock file younger than this may still be waiting for its PID to be written. */
@@ -80,6 +81,7 @@ const acquire = async (directory: string, name: string, busy: string) => {
       throw new InstanceLockError({
         busy: true,
         message: `Another buddytg process${owner.pid === undefined ? "" : ` (pid ${owner.pid})`} is running: ${busy}. Wait for it to finish and try again.`,
+        authored: true,
       })
     }
     await unlink(path).catch((error) => {

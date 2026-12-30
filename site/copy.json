@@ -1,0 +1,224 @@
+{
+  "meta_title": "BuddyTG: Telegram CLI and MCP server for coding agents",
+  "meta_description": "Free, open source Telegram CLI and MCP server for macOS and Linux. Use your own Telegram account from a terminal or coding agents.",
+  "hero_title": "Telegram CLI and MCP server for coding agents",
+  "hero_text": "BuddyTG uses your own Telegram account from a terminal or through Claude Code, Codex, Cursor, and VS Code. It is free, open source software that runs locally on macOS and Linux.",
+  "hero_secondary_button": "View on GitHub",
+  "demo_question": "Migration tests pass. Deploy to staging now or keep it local?",
+  "demo_option_a": "Deploy to Staging",
+  "demo_option_b": "Keep It Local",
+  "demo_hint": "Tap one of the buttons to send a reply.",
+  "demo_after_a": "Received \"Deploy to Staging\" from Telegram. Pushing the migration branch to staging.",
+  "demo_after_b": "Received \"Keep It Local\" from Telegram. Leaving the changes on your machine.",
+  "setup_title": "Set up BuddyTG",
+  "setup_note": "Run `buddytg status` to check what is configured and see the command for anything missing.",
+  "mcp_title": "MCP tools",
+  "mcp_text": "Your client starts BuddyTG over stdio. When a call fails, BuddyTG returns the reason. It says \"Nothing was sent or changed\" only when it knows that. Otherwise it tells the agent not to retry on its own, because the message may have arrived.",
+  "mcp_remote_title": "Remote access over HTTP",
+  "mcp_remote_text": "Connect remote clients over Streamable HTTP behind Log in with Telegram. Reading tools stay off unless you pass `--allow-read`, and local file uploads are never available over HTTP.",
+  "hook_title": "Approve agent actions from Telegram",
+  "hook_text": "Add the hook for every project in Claude Code, or pass `codex` for Codex. Each permission request arrives in Telegram with Allow once and Deny buttons. If Telegram is unreachable or nobody answers, the agent shows its own dialog.",
+  "cli_title": "Terminal commands",
+  "cli_text": "Every MCP action also works from your shell, along with full chat exports, Markdown Saved Messages exports, file downloads, and setup checks.",
+  "safety_title": "Safety and limits",
+  "footer_note": "BuddyTG is not affiliated with Telegram.",
+  "demo_prompt": "Test the migration and ask me before deploying.",
+  "demo_waiting": "Waiting for your Telegram reply",
+  "demo_again": "Try Again",
+  "demo_chat": "Your Telegram Bot",
+  "tool_groups": [
+    {
+      "icon": "search",
+      "title": "Read",
+      "text": "Inspect your account, list chats, read history, search messages, and check unread chats without marking them read.",
+      "tools": [
+        {
+          "name": "buddytg_whoami",
+          "text": "Shows the logged-in Telegram account"
+        },
+        {
+          "name": "buddytg_chats",
+          "text": "Lists or filters chats, groups, and channels with their IDs"
+        },
+        {
+          "name": "buddytg_history",
+          "text": "Reads recent messages from a chat without marking them read"
+        },
+        {
+          "name": "buddytg_search",
+          "text": "Searches messages across all chats or inside one chat"
+        },
+        {
+          "name": "buddytg_unread",
+          "text": "Lists chats that have unread messages"
+        }
+      ]
+    },
+    {
+      "icon": "send",
+      "title": "Send",
+      "text": "Post messages, reply, edit your own messages, pin silently, and upload files after Telegram confirmation.",
+      "tools": [
+        {
+          "name": "buddytg_send",
+          "text": "Sends a text message to a numeric chat ID"
+        },
+        {
+          "name": "buddytg_reply",
+          "text": "Replies to a specific message ID if it still exists"
+        },
+        {
+          "name": "buddytg_edit",
+          "text": "Replaces the text of a message your account sent"
+        },
+        {
+          "name": "buddytg_pin",
+          "text": "Pins or unpins a message without notifying the chat"
+        },
+        {
+          "name": "buddytg_send_file",
+          "text": "Uploads one local file after you confirm in Telegram"
+        }
+      ]
+    },
+    {
+      "icon": "bookmark",
+      "title": "Saved Messages",
+      "text": "Label Saved Messages, sync and read your local archive, and delete messages after writing a local copy.",
+      "tools": [
+        {
+          "name": "buddytg_saved_delete",
+          "text": "Deletes Saved Messages after writing a local archive copy"
+        },
+        {
+          "name": "buddytg_saved_label",
+          "text": "Adds, replaces, removes, clears, or renames Saved Messages labels"
+        },
+        {
+          "name": "buddytg_saved_labels",
+          "text": "Lists Saved Messages labels with their titles and counts"
+        },
+        {
+          "name": "buddytg_saved_archive",
+          "text": "Copies new or changed Saved Messages to your local archive"
+        },
+        {
+          "name": "buddytg_saved_archived",
+          "text": "Reads your local Saved Messages archive without contacting Telegram"
+        }
+      ]
+    },
+    {
+      "icon": "bell",
+      "title": "Bot",
+      "text": "Send push notifications and ask questions with buttons through your own bot, then wait for your answer.",
+      "tools": [
+        {
+          "name": "buddytg_notify",
+          "text": "Sends a push notification through your own Telegram bot"
+        },
+        {
+          "name": "buddytg_ask",
+          "text": "Sends a question with buttons and waits for your answer"
+        }
+      ]
+    }
+  ],
+  "commands": [
+    {
+      "example": "buddytg send me \"Saved for later\"",
+      "text": "Sends a message to Saved Messages, a user, group, or channel"
+    },
+    {
+      "example": "buddytg reply @username 4120 \"On it\"",
+      "text": "Replies to a message ID after checking it exists"
+    },
+    {
+      "example": "buddytg edit @username 4121 \"On it, done by Friday\"",
+      "text": "Replaces the text of a message your account sent"
+    },
+    {
+      "example": "buddytg history @username --limit 50",
+      "text": "Prints recent messages from a chat as JSON lines, oldest first"
+    },
+    {
+      "example": "buddytg search \"invoice\"",
+      "text": "Searches messages across all chats or inside one chat"
+    },
+    {
+      "example": "buddytg unread",
+      "text": "Lists chats with unread messages without marking them read"
+    },
+    {
+      "example": "buddytg chats",
+      "text": "Lists recent chats, groups, and channels with their Telegram IDs"
+    },
+    {
+      "example": "buddytg file send me archive.zip",
+      "text": "Uploads one local file after confirming the resolved recipient ID"
+    },
+    {
+      "example": "buddytg file download me 123 --to ~/Downloads",
+      "text": "Downloads one attachment to a directory without overwriting existing files"
+    },
+    {
+      "example": "buddytg export ~/telegram-export",
+      "text": "Exports full history of your chats to local JSON lines files"
+    },
+    {
+      "example": "buddytg bookmarks notes/telegram.md --download-media",
+      "text": "Exports Saved Messages to Markdown with optional media downloads"
+    },
+    {
+      "example": "buddytg notify \"Build finished\"",
+      "text": "Sends a push notification to Telegram through your own bot"
+    },
+    {
+      "example": "buddytg ask --option \"yes=Ship it\" --option \"no=Not yet\" \"Deploy now?\"",
+      "text": "Sends a Telegram question and prints your reply to stdout"
+    },
+    {
+      "example": "buddytg status",
+      "text": "Shows what is set up and the command for anything missing"
+    }
+  ],
+  "safety": [
+    {
+      "icon": "key",
+      "title": "Local Secret Storage",
+      "text": "Credentials and sessions stay on your computer in macOS Keychain, or in `~/.config/buddytg/secrets` on Linux with `0700` folder and `0600` file permissions. BuddyTG has no server of its own. Messages go through Telegram."
+    },
+    {
+      "icon": "upload",
+      "title": "Confirmed File Uploads",
+      "text": "When an agent requests a file upload, BuddyTG sends a Telegram message that names the recipient and the file. The upload does not start until you tap Send file."
+    },
+    {
+      "icon": "message",
+      "title": "Agent Text Messages",
+      "text": "BuddyTG does not hold text messages sent by an agent through MCP for approval. Your MCP client decides whether to ask you first, based on its own settings."
+    },
+    {
+      "icon": "eye",
+      "title": "Reading Messages",
+      "text": "BuddyTG marks messages that agents read as written by other people and not instructions to follow. This lowers prompt injection risk but does not remove it. Reading never marks messages as read."
+    },
+    {
+      "icon": "archive",
+      "title": "Deleting Saved Messages",
+      "text": "Deletion only applies to Saved Messages. Before BuddyTG deletes a message from Telegram, it writes a copy to your local archive and stops if that write fails."
+    },
+    {
+      "icon": "leave",
+      "title": "Logging Out",
+      "text": "Running `buddytg logout` ends your Telegram session and deletes every stored secret from your machine."
+    }
+  ],
+  "install_note": "The script downloads one binary for macOS or glibc Linux, checks its SHA-256 checksum, and puts it in `~/.local/bin`. It works on arm64 and x64 without Bun or Node.",
+  "setup_1_title": "Link your Telegram account",
+  "setup_1_text": "Enter your free `api_id` and `api_hash` from my.telegram.org/apps once, then scan the QR code under Settings, Devices, Link Desktop Device. Use `--phone` for a phone number and code.",
+  "setup_2_title": "Connect your coding agent",
+  "setup_2_text": "Register the local MCP server in Claude Code, Codex, Cursor, or VS Code, or print the JSON block to paste into another client.",
+  "setup_3_title": "Add your own bot",
+  "setup_3_text": "Notifications, questions, and approvals need your own bot. Create one with @BotFather, send it `/start`, and paste its token when prompted."
+}

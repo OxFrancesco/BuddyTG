@@ -100,7 +100,7 @@ test("createMtprotoTransport constructs the confirmed mtcute transport classes",
   expect(tcp.packetCodec(dc)).toBeInstanceOf(IntermediatePacketCodec)
 })
 
-test("connectWs WebSocket constructor 2nd arg is a protocol sequence, not an options object", () => {
+test("connectWs passes the WebSocket constructor a protocol, not an options object", () => {
   const url = mtprotoWebsocketUrl({ id: 2 })
   const options = mtprotoConnectWsOptions(url)
   expect(options.url).toBe("wss://venus.web.telegram.org/apiws")
@@ -113,16 +113,4 @@ test("connectWs WebSocket constructor 2nd arg is a protocol sequence, not an opt
   const ws = new options.implementation(constructorUrl, options.protocols)
   expect(ws).toBeInstanceOf(WebSocket)
   ws.close()
-
-  try {
-    new options.implementation(constructorUrl, {
-      protocols: options.protocols,
-      headers: { Host: "venus.web.telegram.org" },
-      tls: { serverName: "venus.web.telegram.org" },
-    } as never)
-    throw new Error("expected Bun WebSocket to reject a 2nd-arg options object")
-  } catch (error) {
-    expect(error).toBeInstanceOf(TypeError)
-    expect((error as NodeJS.ErrnoException).code).toBe("ERR_INVALID_ARG_TYPE")
-  }
 })

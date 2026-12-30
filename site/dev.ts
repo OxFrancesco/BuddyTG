@@ -1,11 +1,22 @@
-import index from "./index.html"
-import og from "./og.html"
+/** Serves dist/ with the headers Cloudflare will send, so a blocked script or font shows up here first. */
+import { join } from "node:path"
+
+const dist = join(import.meta.dir, "dist")
+const headers = Object.fromEntries(
+  (await Bun.file(join(dist, "_headers")).text())
+    .split("\n")
+    .filter((line) => /^\s+\S+:/.test(line))
+    .map((line) => [line.slice(0, line.indexOf(":")).trim(), line.slice(line.indexOf(":") + 1).trim()]),
+)
+delete headers["Strict-Transport-Security"]
 
 const server = Bun.serve({
-  port: Number(process.env.PORT ?? 4820),
   hostname: "127.0.0.1",
-  routes: { "/": index, "/og": og },
-  development: { hmr: true, console: true },
+  port: Number(process.env.PORT ?? 4820),
+  async fetch(request) {
+    const path = new URL(request.url).pathname
+    const file = Bun.file(join(dist, path === "/" ? "index.html" : path))
+    return (await file.exists()) ? new Response(file, { headers }) : new Response("Not found", { status: 404, headers })
+  },
 })
-
 console.log(`BuddyTG site on ${server.url}`)

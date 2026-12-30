@@ -11,7 +11,7 @@ Use BuddyTG as the local-first interface to the user's Telegram account. Run it 
 bun run buddytg
 ```
 
-Use a globally installed `buddytg` executable only when it is already available. Never substitute npm or npx. Run `bun run buddytg` without arguments for current CLI help, and read `README.md` from the BuddyTG repository root when more detail is needed. Prefer those sources over copying a large command reference into context.
+Use a globally installed `buddytg` executable only when it is already available. Never substitute npm or npx. Run `buddytg status` to see what is set up. Run `buddytg` for the command list and `buddytg help <command>` for one command's options and examples, and read `README.md` from the BuddyTG repository root when more detail is needed. Prefer those sources over copying a large command reference into context.
 
 ## Protect the account and data
 

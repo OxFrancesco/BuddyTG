@@ -249,18 +249,21 @@ const mapTagError = (error: TelegramError): TelegramError => {
       rpcText: error.rpcText,
       message:
         "Invalid Telegram reaction tag. Use a standard Telegram reaction emoji (for example ❤️, 🔥, 👍, 🎉, ⚡, 🏆), custom:<document-id>, or an existing label name from `buddytg saved labels`.",
+      authored: true,
     })
   }
   if (error.rpcText === "PREMIUM_ACCOUNT_REQUIRED") {
     return new TelegramError({
       rpcText: error.rpcText,
       message: "Telegram Premium is required for Saved Messages labels.",
+      authored: true,
     })
   }
   if (error.rpcText === "REACTIONS_TOO_MANY") {
     return new TelegramError({
       rpcText: error.rpcText,
       message: "That saved message already has the maximum number of labels. Use --remove or --replace first.",
+      authored: true,
     })
   }
   return error
@@ -295,6 +298,7 @@ const fetchOwnedSavedMessages = (client: TelegramClient, ids: ReadonlyArray<numb
     if (missing.length > 0) {
       return yield* new TelegramError({
         message: `Message(s) not found in Saved Messages: ${missing.join(", ")}. Nothing changed.`,
+        authored: true,
       })
     }
     return verified
@@ -372,6 +376,7 @@ export const labelSavedMessage = Effect.fn("labelSavedMessage")(function* (
     if (!removed) {
       return yield* new TelegramError({
         message: `Label ${escapeTerminalText(formatted)} is not on saved message ${options.messageId}.`,
+        authored: true,
       })
     }
     yield* setMessageTags(client, options.messageId, remaining)

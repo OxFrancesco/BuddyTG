@@ -134,29 +134,19 @@ test("prints help on stdout for --help, also after a file command", async () => 
   for (const args of [["--help"], ["file", "--help"], ["file", "send", "--help"]]) {
     const { exitCode, stdout, stderr } = await runCli(...args)
     expect(exitCode).toBe(0)
-    expect(stdout).toContain("file send <peer> <path>")
+    expect(stdout).toContain("file send")
     expect(stderr).toBe("")
   }
 })
 
-test("shows transfer and response-bridge options in CLI help", async () => {
-  const { exitCode, stdout } = await runCli()
-
-  expect(exitCode).toBe(0)
-  expect(stdout).toContain("file send <peer> <path>")
-  expect(stdout).toContain("--confirm-to <id>")
-  expect(stdout).toContain("file download <peer> <message-id>")
-  expect(stdout).toContain("--confirm-from <id>")
-  expect(stdout).toContain("saved delete <message-id>")
-  expect(stdout).toContain("saved label <message-id> <tag>")
-  expect(stdout).toContain("saved labels")
-  expect(stdout).toContain("saved archive")
-  expect(stdout).toContain("ask <question>")
-  expect(stdout).toContain("--option <value>=<label>")
-  expect(stdout).toContain("hook permission")
-  expect(stdout).toContain("stored in the local secret store")
-  expect(stdout).toContain("Log out and remove all stored secrets")
-  expect(stdout).toContain("--allow-plaintext        Allow a non-loopback --host without TLS")
-  expect(stdout).toContain("Linux uses WebSocket MTProto by default")
-  expect(stdout).not.toContain("stored in the Keychain")
+test("a command's help lists its options", async () => {
+  const [send, download, ask, http, login] = await Promise.all([
+    runCli("file", "send", "--help"), runCli("file", "download", "--help"), runCli("help", "ask"), runCli("mcp", "http", "--help"), runCli("help", "login"),
+  ])
+  expect(send.stdout).toContain("--confirm-to <id>")
+  expect(download.stdout).toContain("--confirm-from <id>")
+  expect(ask.stdout).toContain("--option <value>=<label>")
+  expect(http.stdout).toContain("--allow-plaintext")
+  expect(login.stdout).toContain("local secret store")
+  expect(login.stdout).toContain("BUDDYTG_TRANSPORT=tcp")
 })

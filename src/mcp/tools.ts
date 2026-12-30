@@ -7,18 +7,19 @@ import * as z from "zod/v4"
 import { bunArgv, PACKAGE_ROOT, runProcess } from "../../pi/runner"
 import { validateLabelTitle, validateTagInput } from "../saved"
 import { assertNotSecret } from "../secret-path"
+import { isCompiled } from "../self-command"
+import { VERSION } from "../version"
 
 /** Runs one CLI invocation and returns its sanitized stdout. */
 export type CliRunner = (argv: string[], signal: AbortSignal, timeoutMs: number) => Promise<string>
 
 const cliPath = fileURLToPath(new URL("../cli.ts", import.meta.url))
-// A `bun build --compile` binary embeds the CLI, so it re-executes itself instead.
-const isCompiled = Bun.main.startsWith("/$bunfs/")
 
 /**
- * Every tool call spawns a fresh CLI process: it reads the session from the secret
+ * Every tool call spawns a fresh CLI process (a compiled binary re-executes itself): it reads the session from the secret
  * store, does one thing, and exits. Nothing from one call survives into the next.
- * stderr is discarded by the runner because transport errors can carry credentials.
+ * The runner drops stderr because transport errors can carry credentials, except the one
+ * failure line the CLI marks as safe (see public-error.ts).
  */
 export const cliRunner: CliRunner = (argv, signal, timeoutMs) =>
   isCompiled
@@ -110,7 +111,7 @@ const APPROVAL_WAIT_MS = 15 * 60_000
 
 export const buildServer = (run: CliRunner = cliRunner, options: ServerOptions = { localFiles: false, readMessages: false }) => {
   const server = new McpServer(
-    { name: "buddytg", title: "BuddyTG", version: "1.0.0" },
+    { name: "buddytg", title: "BuddyTG", version: VERSION },
     {
       instructions:
         "Acts as the user's own Telegram account. Resolve recipients with buddytg_chats before sending. " +

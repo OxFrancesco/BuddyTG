@@ -244,7 +244,7 @@ export const reply = Effect.fn("reply")(function* (options: ReplyOptions) {
   // getMessages returns null for IDs that are missing or belong to another chat.
   const [target] = yield* tg(() => client.getMessages(peer, options.messageId))
   if (!target) {
-    return yield* new TelegramError({ message: `Message ${options.messageId} not found in that chat. Nothing sent.` })
+    return yield* new TelegramError({ message: `Message ${options.messageId} not found in that chat. Nothing sent.`, authored: true })
   }
   yield* approveSend(client, peer, `Reply to "${revealLine(target.text.slice(0, 200))}"?`, options.message)
   const sent = yield* tg(() => client.sendText(peer, options.message, { replyTo: target.id }))
@@ -258,11 +258,11 @@ export const edit = Effect.fn("edit")(function* (options: EditOptions) {
   const peer = yield* tg(() => resolveSendTarget(client, options.peer))
   const [target] = yield* tg(() => client.getMessages(peer, options.messageId))
   if (!target) {
-    return yield* new TelegramError({ message: `Message ${options.messageId} not found in that chat. Nothing changed.` })
+    return yield* new TelegramError({ message: `Message ${options.messageId} not found in that chat. Nothing changed.`, authored: true })
   }
   // Channel admins can edit other people's posts, and Saved Messages are not marked outgoing.
   if (!target.isOutgoing && !(target.sender.type === "user" && target.sender.isSelf)) {
-    return yield* new TelegramError({ message: `Message ${options.messageId} was not sent by this account. Nothing changed.` })
+    return yield* new TelegramError({ message: `Message ${options.messageId} was not sent by this account. Nothing changed.`, authored: true })
   }
   yield* approveSend(client, peer, `Edit message ${options.messageId}? The new text:`, options.message)
   yield* tg(() => client.editMessage({ chatId: peer, message: target.id, text: options.message }))
@@ -276,7 +276,7 @@ export const pin = Effect.fn("pin")(function* (options: PinOptions) {
   const peer = yield* tg(() => resolveSendTarget(client, options.peer))
   const [target] = yield* tg(() => client.getMessages(peer, options.messageId))
   if (!target) {
-    return yield* new TelegramError({ message: `Message ${options.messageId} not found in that chat. Nothing changed.` })
+    return yield* new TelegramError({ message: `Message ${options.messageId} not found in that chat. Nothing changed.`, authored: true })
   }
   yield* approveSend(client, peer, `${options.unpin ? "Unpin" : "Pin"} message ${options.messageId}?`)
   if (options.unpin) yield* tg(() => client.unpinMessage({ chatId: peer, message: target.id }))

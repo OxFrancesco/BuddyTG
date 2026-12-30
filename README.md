@@ -26,10 +26,10 @@ BuddyTG uses [mtcute](https://mtcute.dev) for MTProto, [Effect](https://effect.w
 
 ## Requirements
 
-- macOS or Linux
-- [Bun](https://bun.sh)
+- macOS or glibc Linux, arm64 or x64
 - A Telegram account
 - A Telegram `api_id` and `api_hash` from [my.telegram.org/apps](https://my.telegram.org/apps)
+- [Bun](https://bun.sh) only if you run or build from source
 
 ## Secret storage
 
@@ -48,50 +48,66 @@ On macOS, secrets are written to the Keychain through `security -i` on stdin, so
 
 ## Quick start
 
-Clone the repository, install dependencies, and log in:
+Install the standalone binary for macOS or glibc Linux, arm64 or x64. The script verifies the SHA-256 checksum and installs `buddytg` into `~/.local/bin`:
 
 ```bash
-bun install
-bun run buddytg login
+curl -fsSL https://tg.buddytools.org/install.sh | sh
 ```
 
-BuddyTG asks for your Telegram API credentials the first time and stores them in the local secret store. For QR login, open Telegram and go to **Settings → Devices → Link Desktop Device**, then scan the code shown in the terminal.
+Set `BUDDYTG_VERSION`, such as `BUDDYTG_VERSION=1.1.0`, to install a specific version, or `BUDDYTG_INSTALL_DIR` to install into another folder.
+
+Log in, connect your coding agent, and check your setup:
+
+```bash
+buddytg login
+buddytg mcp add claude
+buddytg status
+```
+
+BuddyTG asks for your Telegram API credentials the first time and stores them in the local secret store. For QR login, open Telegram and go to **Settings, Devices, Link Desktop Device**, then scan the code shown in the terminal.
 
 On Linux, MTProto uses Telegram's WebSocket front (`wss://venus.web.telegram.org/apiws` for DC2) with `dns.setDefaultResultOrder("ipv4first")`, because direct TCP to the DC is reset during the unencrypted auth-key handshake on some hosts. macOS still uses TCP. Set `BUDDYTG_TRANSPORT=tcp` or `BUDDYTG_TRANSPORT=websocket` to override.
 
 Confirm the active account and send a message to Saved Messages:
 
 ```bash
-bun run buddytg whoami
-bun run buddytg send me "Hello from BuddyTG"
+buddytg whoami
+buddytg send me "Hello from BuddyTG"
 ```
 
 Use phone-based login instead when QR login is unavailable:
 
 ```bash
-bun run buddytg login --phone
+buddytg login --phone
+```
+
+To run from a source checkout instead of installing a binary, install [Bun](https://bun.sh), clone the repository, and run:
+
+```bash
+bun install
+bun run buddytg login
 ```
 
 ## Commands
 
-All source-checkout examples use `bun run buddytg`. If you build and install the executable, replace that prefix with `buddytg`.
+The examples below use the installed `buddytg` command. From a source checkout, replace `buddytg` with `bun run buddytg`.
 
 ### Send a message
 
 ```bash
-bun run buddytg send me "Saved for later"
-bun run buddytg send @username "Hello"
-bun run buddytg send +391234567890 "Hello"
+buddytg send me "Saved for later"
+buddytg send @username "Hello"
+buddytg send +391234567890 "Hello"
 
 # Groups and channels: by ID (see `chats`), public username, or t.me link
-bun run buddytg send -1001234567890 "Hello group"
-bun run buddytg send @publicgroup "Hello"
-bun run buddytg send https://t.me/publicgroup "Hello"
+buddytg send -1001234567890 "Hello group"
+buddytg send @publicgroup "Hello"
+buddytg send https://t.me/publicgroup "Hello"
 ```
 
 The examples above contain fixed literals. When a message or peer comes from a user,
 Telegram, or another program, pass it as a separate argv element (for example with
-`Bun.spawn(["bun", "run", "buddytg", "send", peer, message])`). Do not paste dynamic
+`Bun.spawn(["buddytg", "send", peer, message])`). Do not paste dynamic
 text into shell source: double quotes still evaluate command substitutions and backticks.
 
 ### Send a file safely
@@ -101,9 +117,9 @@ name and stable Telegram ID plus the local file manifest, and then asks you to t
 exact ID before it starts the upload:
 
 ```bash
-bun run buddytg file send me archive.zip
-bun run buddytg file send @username photo.jpg --caption "From the trip"
-bun run buddytg file send @username photo.jpg --as photo
+buddytg file send me archive.zip
+buddytg file send @username photo.jpg --caption "From the trip"
+buddytg file send @username photo.jpg --as photo
 ```
 
 The default `document` mode preserves the uploaded bytes. `--as photo` opts into Telegram's
@@ -116,7 +132,7 @@ For a non-interactive caller, omit the confirmation flag on the first run. Buddy
 resolved manifest and exits without uploading. Re-run with the ID it printed:
 
 ```bash
-bun run buddytg file send @username archive.zip --confirm-to 123456789
+buddytg file send @username archive.zip --confirm-to 123456789
 ```
 
 `--reply-to <message-id>` replies to a message. In a group with topics, a topic's id (its first message) posts the file in
@@ -155,16 +171,16 @@ Download a single attachment by source peer and message ID, or paste a copied `t
 link. `--to` is required and must identify an existing, non-symlink directory:
 
 ```bash
-bun run buddytg file download me 123 --to ~/Downloads
-bun run buddytg file download -1001234567890 456 --to ~/Downloads
-bun run buddytg file download https://t.me/publicgroup/456 --to ~/Downloads
+buddytg file download me 123 --to ~/Downloads
+buddytg file download -1001234567890 456 --to ~/Downloads
+buddytg file download https://t.me/publicgroup/456 --to ~/Downloads
 ```
 
 Before writing, BuddyTG prints the resolved source ID, remote metadata, exact destination, and
 size ceiling, then asks you to type the source ID. For non-interactive use, pass the matching ID:
 
 ```bash
-bun run buddytg file download me 123 --to ~/Downloads --confirm-from 123456789
+buddytg file download me 123 --to ~/Downloads --confirm-from 123456789
 ```
 
 Use `--name invoice.pdf` to choose a plain filename. The default download ceiling is 2 GiB;
@@ -183,11 +199,11 @@ fetches arbitrary web URLs for file transfer.
 
 ```bash
 # List your most recent 50 dialogs with their IDs
-bun run buddytg chats
+buddytg chats
 
 # Filter by name or username, cap matching results, include archived chats
-bun run buddytg chats defai
-bun run buddytg chats --limit 200 --archived
+buddytg chats defai
+buddytg chats --limit 200 --archived
 ```
 
 Use the printed ID as the `<peer>` argument for `send`. Negative IDs identify groups and channels.
@@ -196,26 +212,26 @@ Use the printed ID as the `<peer>` argument for `send`. Negative IDs identify gr
 
 ```bash
 # The last 20 messages of a chat, oldest first; page back with --before
-bun run buddytg history -1001234567890
-bun run buddytg history -1001234567890 --limit 50 --before 4120
+buddytg history -1001234567890
+buddytg history -1001234567890 --limit 50 --before 4120
 
 # Search every chat, or one chat
-bun run buddytg search "invoice"
-bun run buddytg search "invoice" --chat -1001234567890
+buddytg search "invoice"
+buddytg search "invoice" --chat -1001234567890
 
 # Chats with unread messages, among your 500 most recent dialogs, archived ones included
-bun run buddytg unread
-bun run buddytg unread --skip-archived
+buddytg unread
+buddytg unread --skip-archived
 
 # Reply to message 4120 in that chat
-bun run buddytg reply -1001234567890 4120 "On it"
+buddytg reply -1001234567890 4120 "On it"
 
 # Replace the text of message 4121, which you sent
-bun run buddytg edit -1001234567890 4121 "On it, done by Friday"
+buddytg edit -1001234567890 4121 "On it, done by Friday"
 
 # Pin message 4120 without notifying the chat, or unpin it
-bun run buddytg pin me 4120
-bun run buddytg pin me 4120 --unpin
+buddytg pin me 4120
+buddytg pin me 4120 --unpin
 ```
 
 `history`, `search` and `unread` print a header line, then one JSON object per message or chat.
@@ -241,11 +257,11 @@ with an empty peer cache, and loses any flood wait Telegram asked for between ru
 
 ```bash
 # Every private chat, bot, group and supergroup, archived ones included
-bun run buddytg export ~/telegram-export
+buddytg export ~/telegram-export
 
 # Only the 50 most recently active chats; add broadcast channels
-bun run buddytg export ~/telegram-export --limit 50
-bun run buddytg export ~/telegram-export --channels
+buddytg export ~/telegram-export --limit 50
+buddytg export ~/telegram-export --channels
 ```
 
 It runs in one process through a takeout session, the API Telegram Desktop's "Export chat history"
@@ -264,13 +280,13 @@ them. The directory is `0700` and every file `0600`.
 
 ```bash
 # Export to saved-messages.md
-bun run buddytg bookmarks
+buddytg bookmarks
 
 # Choose the output file
-bun run buddytg bookmarks notes/telegram.md
+buddytg bookmarks notes/telegram.md
 
 # Download supported attachments into notes/telegram-media/
-bun run buddytg bookmarks notes/telegram.md --download-media
+buddytg bookmarks notes/telegram.md --download-media
 ```
 
 The export refuses to overwrite an existing file. Choose a new path or remove the old export first.
@@ -281,26 +297,26 @@ Exports are ordered oldest first. Each entry includes its timestamp and message 
 
 ```bash
 # Delete one or more messages from Saved Messages only
-bun run buddytg saved delete 4120 4121
+buddytg saved delete 4120 4121
 
 # Add a tag to a Saved Message (standard Telegram reaction emoji, custom:<id>, or an existing label name)
-bun run buddytg saved label 4120 🔥
+buddytg saved label 4120 🔥
 
 # Add a tag and set its label title (max 12 characters)
-bun run buddytg saved label 4120 🔥 --title Work
+buddytg saved label 4120 🔥 --title Work
 
 # Tag another message by its existing label title, or replace existing tags on the message
-bun run buddytg saved label 4121 Work
-bun run buddytg saved label 4121 👍 --replace
+buddytg saved label 4121 Work
+buddytg saved label 4121 👍 --replace
 
 # Remove one tag or clear all tags from a Saved Message
-bun run buddytg saved label 4120 --remove 🔥
-bun run buddytg saved label 4120 --clear
+buddytg saved label 4120 --remove 🔥
+buddytg saved label 4120 --clear
 
 # List all Saved Messages labels, rename one, or clear its title
-bun run buddytg saved labels
-bun run buddytg saved labels rename 🔥 Urgent
-bun run buddytg saved labels unname 🔥
+buddytg saved labels
+buddytg saved labels rename 🔥 Urgent
+buddytg saved labels unname 🔥
 ```
 
 `saved delete` checks that every ID belongs to Saved Messages before deleting anything. If any ID is missing or belongs to another chat, it stops without deleting. Telegram has no undo, so it then writes a copy of each message to the local archive, and deletes nothing if that write fails. Saved Messages tags use Telegram's reaction tags under the hood (Telegram Premium). `history me` also includes a `tags` array on labeled Saved Messages.
@@ -309,12 +325,12 @@ bun run buddytg saved labels unname 🔥
 
 ```bash
 # Copy new or changed Saved Messages to this machine, all of them or only those linking to a domain
-bun run buddytg saved archive
-bun run buddytg saved archive --domain x.com
+buddytg saved archive
+buddytg saved archive --domain x.com
 
 # Read the archive without contacting Telegram, including messages deleted from Telegram
-bun run buddytg saved archived --domain x.com
-bun run buddytg saved archived --deleted --limit 200
+buddytg saved archived --domain x.com
+buddytg saved archived --deleted --limit 200
 ```
 
 The archive is one append-only JSON Lines file, `saved-messages.jsonl`, in `$XDG_DATA_HOME/buddytg/archive` (default `~/.local/share/buddytg/archive`). Set `BUDDYTG_ARCHIVE_DIR` to use another directory. Each line is a snapshot of one message with its text, every link (plain, hidden behind text, and the link preview), media type, tags, and `deletedAt` once deleted; the newest line for an ID wins. The directory is private (`0700`) and the file `0600`. Over MCP, `buddytg_saved_archive` is always available and `buddytg_saved_archived` follows the same `--allow-read` rule as history.
@@ -328,16 +344,16 @@ Notifications use the Telegram Bot API, which produces normal mobile and desktop
 3. Save and validate its token:
 
 ```bash
-bun run buddytg bot login
+buddytg bot login
 ```
 
 Then send notifications:
 
 ```bash
-bun run buddytg notify "Build finished"
-bun run buddytg notify --silent "Background job finished"
-bun run buddytg notify --html "<b>Build passed</b>"
-bun run buddytg notify --markdown "*Build passed*"
+buddytg notify "Build finished"
+buddytg notify --silent "Background job finished"
+buddytg notify --html "<b>Build passed</b>"
+buddytg notify --markdown "*Build passed*"
 ```
 
 `bot login` uses the logged-in Telegram user to determine your private chat ID, so
@@ -350,7 +366,7 @@ formatting syntax; escape dynamic or untrusted text before selecting a parse mod
 message. With no options, Telegram opens its native Force Reply interface:
 
 ```bash
-bun run buddytg ask "Which branch should I use?"
+buddytg ask "Which branch should I use?"
 ```
 
 Add repeatable options to use native inline keyboard buttons instead. The opaque value
@@ -358,7 +374,7 @@ on the left is printed to stdout; the human-readable label on the right is shown
 Telegram:
 
 ```bash
-bun run buddytg ask \
+buddytg ask \
   --option "main=Use main" \
   --option "feature=Use feature branch" \
   --timeout 900 \
@@ -380,43 +396,45 @@ getUpdates conflict from a consumer elsewhere is reported the same way.
 
 ### Answer Codex and Claude Code approvals from Telegram
 
-This repository already contains project-local hook configurations for
-[Codex](https://learn.chatgpt.com/docs/hooks) and
-[Claude Code](https://code.claude.com/docs/en/hooks):
-
-- `.codex/hooks.json`
-- `.claude/settings.json`
-
-They run `bun --no-env-file src/cli.ts hook permission` from this repository's root
-(Claude Code via `$CLAUDE_PROJECT_DIR`, Codex via `git rev-parse --show-toplevel`), wait for your Telegram button tap,
-and emit the shared `PermissionRequest` allow/deny JSON response. If Telegram is not
-configured, unavailable, or times out, the hook exits without a decision and the agent
-falls back to its normal local permission dialog.
-
-Set up the bot before starting either agent:
+Set up your account and bot first:
 
 ```bash
-bun run buddytg login
-bun run buddytg bot login
-bun run buddytg notify "BuddyTG approvals are ready"
+buddytg login
+buddytg bot login
+buddytg notify "BuddyTG approvals are ready"
 ```
 
-Then:
+Then add the `PermissionRequest` hook for every project in
+[Claude Code](https://code.claude.com/docs/en/hooks) or
+[Codex](https://learn.chatgpt.com/docs/hooks):
 
-1. Start Codex or Claude Code from this repository.
-2. Open `/hooks` in the agent.
-3. Review and trust the project-local `PermissionRequest` hook.
-4. Trigger an action that needs approval and tap **Allow once** or **Deny** in Telegram.
+```bash
+buddytg hook add claude
+buddytg hook add codex
+
+# Preview the JSON change without writing any file
+buddytg hook add claude --print
+```
+
+`buddytg hook add claude` edits `~/.claude/settings.json`, or `$CLAUDE_CONFIG_DIR/settings.json` when
+`CLAUDE_CONFIG_DIR` is set. `buddytg hook add codex` edits `~/.codex/hooks.json`, or
+`$CODEX_HOME/hooks.json` when `CODEX_HOME` is set. It keeps everything else in the file and leaves
+a file that is not plain JSON unchanged. In Claude Code, start a new session to use the hook. In
+Codex, open `/hooks` once to trust it.
+
+When an agent asks for permission, the hook runs `buddytg hook permission`, waits for your Telegram
+button tap, and returns the `PermissionRequest` allow or deny decision. If Telegram is not
+configured, unavailable, or times out, the hook exits without a decision and the agent shows its
+normal local permission dialog.
 
 The Telegram message shows the full command (or the full tool input), every other argument such as
 `dangerouslyDisableSandbox`, and the agent's own description only as a labeled extra. Invisible and
 direction-changing characters are shown as `\u{…}`. A request too long for one Telegram message is
 never truncated: BuddyTG sends a notice without buttons and leaves the decision to the local dialog.
+The adapter offers only one-time allow or deny decisions; it does not create persistent allow rules.
 
-For another repository, first install the standalone `buddytg` executable on `PATH` (built with
-`bun run build`, see below).
-Then add the following handler under `hooks.PermissionRequest` in either
-`.codex/hooks.json` or `.claude/settings.json`:
+To configure a single repository manually instead, add the following handler under
+`hooks.PermissionRequest` in `.claude/settings.json` or `.codex/hooks.json`:
 
 ```json
 {
@@ -436,10 +454,10 @@ Then add the following handler under `hooks.PermissionRequest` in either
 }
 ```
 
-Codex loads project hooks only for trusted repositories and requires the current hook
-definition to be reviewed. Claude Code also exposes project hooks through `/hooks`.
-The adapter intentionally offers only one-time allow or deny decisions; it does not
-create persistent allow rules.
+This repository also includes project-local `.codex/hooks.json` and `.claude/settings.json` files
+that run `bun --no-env-file src/cli.ts hook permission` from the repository root (Claude Code via
+`$CLAUDE_PROJECT_DIR`, Codex via `git rev-parse --show-toplevel`). Codex loads project hooks only
+for trusted repositories and requires the current hook definition to be reviewed in `/hooks`.
 
 ### Run as an MCP server
 
@@ -448,7 +466,11 @@ official v2 TypeScript SDK. Clients on `2025-11-25` and older are still served, 
 current Claude Code and Claude Desktop builds work today.
 
 Every tool call starts a fresh CLI process. That process reads the session from the secret store,
-does one thing and exits, so nothing carries over between requests.
+does one thing and exits, so nothing carries over between requests. When a call fails, BuddyTG
+returns the reason, such as not logged in, message not found, or a Telegram API error. It adds
+`Nothing was sent or changed` only when it knows the command stopped before sending or changing
+anything. Otherwise it tells the agent not to retry automatically, because a send may already have
+arrived. Raw stderr and any diagnostics that could hold a secret stay hidden.
 
 | Tool | Does |
 | --- | --- |
@@ -461,6 +483,8 @@ does one thing and exits, so nothing carries over between requests.
 | `buddytg_saved_delete` | Deletes one or more messages from Saved Messages only |
 | `buddytg_saved_label` | Adds, replaces, removes, or clears labels on a Saved Message, or renames/unnames a label tag |
 | `buddytg_saved_labels` | Lists Saved Messages label tags with their titles and counts |
+| `buddytg_saved_archive` | Copies new or changed Saved Messages into the local archive without changing Telegram |
+| `buddytg_saved_archived` | Lists Saved Messages from the local archive, newest first, without contacting Telegram (stdio, or HTTP with `--allow-read`) |
 | `buddytg_history` | Reads a chat's recent messages, oldest first (stdio, or HTTP with `--allow-read`) |
 | `buddytg_search` | Searches all chats or one chat (stdio, or HTTP with `--allow-read`) |
 | `buddytg_unread` | Lists chats with unread messages (stdio, or HTTP with `--allow-read`) |
@@ -468,13 +492,24 @@ does one thing and exits, so nothing carries over between requests.
 | `buddytg_notify` | Pushes a notification through your bot |
 | `buddytg_ask` | Asks through your bot and waits for the reply |
 
-**Local, over stdio.** The client launches the process, so access is limited to your OS user:
+**Local, over stdio.** The client launches the process, so access is limited to your OS user. Add
+BuddyTG to Claude Code, Codex, Cursor, or VS Code:
 
 ```bash
-claude mcp add buddytg -- buddytg mcp
-# from a source checkout:
-claude mcp add buddytg -- bun --cwd /path/to/BuddyTG --no-env-file src/cli.ts mcp
+buddytg mcp add claude
+buddytg mcp add codex
+buddytg mcp add cursor
+buddytg mcp add vscode
+
+# Preview what would run or change without modifying anything
+buddytg mcp add cursor --print
+
+# Print the JSON block for any other MCP client
+buddytg mcp config
 ```
+
+`buddytg mcp add` registers whichever BuddyTG copy you run it from, whether the installed binary or
+a source checkout.
 
 **Remote, over Streamable HTTP with Log in with Telegram.** Run this behind a stable HTTPS hostname,
 for example a Cloudflare named tunnel pointing at `127.0.0.1:8790`:
@@ -483,7 +518,7 @@ for example a Cloudflare named tunnel pointing at `127.0.0.1:8790`:
 buddytg mcp http --url https://buddytg.example.com
 ```
 
-1. In [@BotFather](https://t.me/BotFather), open your bot, then **Bot Settings → Login Widget**. Add
+1. In [@BotFather](https://t.me/BotFather), open your bot, then **Bot Settings, Login Widget**. Add
    both URLs the server prints to **Allowed URLs**: the origin, and `/oauth/telegram/callback`.
 2. Run `buddytg mcp setup` and paste the **Client ID** and **Client Secret** shown there.
 3. Add `https://buddytg.example.com/mcp` as a connector in Claude, or run
@@ -533,20 +568,28 @@ BUDDYTG_LIVE_CHATS=-1001234567890,-4612345678 bun test src/mcp/live.e2e.test.ts
 ### Inspect or remove the session
 
 ```bash
-bun run buddytg whoami
-bun run buddytg logout
+buddytg status
+buddytg whoami
+buddytg logout
 ```
+
+`status` reads only the local secret store to show what is configured and what to run next. `whoami` checks the active session with Telegram.
 
 `logout` attempts to revoke the Telegram session and removes BuddyTG's API credentials, user session, bot token, and chat ID from the local secret store. It lists any of these still set in the environment.
 
 Logging in as a different Telegram account removes the stored bot chat ID and MCP secret, because both
 belong to the previous account. Run `buddytg notify "Ready"` again afterwards.
 
-Run the CLI without arguments to see its built-in help:
+### Built-in help and version
 
 ```bash
-bun run buddytg
+buddytg
+buddytg help send
+buddytg send --help
+buddytg --version
 ```
+
+Run `buddytg` or `buddytg help` to list every command. Use `buddytg help <command>` or `buddytg <command> --help` for options and examples, and `buddytg --version` to print the installed version.
 
 ## Environment variables
 
@@ -565,7 +608,7 @@ Environment variables take precedence over values stored in the local secret sto
 For example:
 
 ```bash
-TG_API_ID=123456 TG_API_HASH=your_api_hash bun run buddytg login
+TG_API_ID=123456 TG_API_HASH=your_api_hash buddytg login
 ```
 
 Avoid committing credentials to shell scripts, `.env` files, or the repository.
@@ -604,13 +647,22 @@ bun run typecheck
 bun run build
 ```
 
-Keep command behavior and examples in this README aligned with the usage text in `src/cli.ts`.
+Keep command behavior and examples in this README aligned with `src/help.ts`.
+
+### Releasing
+
+Update `version` in `package.json`, then push a matching tag such as `v1.1.0`. The Release workflow
+runs typecheck and tests, builds four archives for `darwin-arm64`, `darwin-x64`, `linux-arm64`,
+and `linux-x64` with `SHA256SUMS`, verifies the install script on Linux x64 and arm64, and
+publishes the GitHub Release.
 
 ### Project structure
 
 | Path | Responsibility |
 | --- | --- |
 | `src/cli.ts` | Top-level command dispatch and the existing account/message commands |
+| `src/help.ts` | All command help, argument suggestions, and shared CLI/site command metadata |
+| `src/status.ts` | Local setup status check (`buddytg status`) |
 | `src/chats.ts` | Chat-list argument parsing, filtering, and display rows |
 | `src/messages.ts` | History, search, unread and reply commands, with untrusted JSON-line output |
 | `src/export.ts` | Full-history export through a takeout session, resumable per chat |
@@ -621,10 +673,15 @@ Keep command behavior and examples in this README aligned with the usage text in
 | `src/mtproto-transport.ts` | TCP vs WebSocket MTProto selection (Linux defaults to WebSocket) |
 | `src/bot.ts` | Telegram Bot API calls and bot target loading |
 | `src/ask.ts` | Correlated Force Reply/inline-button questions and long polling |
+| `src/hook-add.ts` | Installs or prints `PermissionRequest` hooks for Claude Code and Codex |
 | `src/permission-hook.ts` | Shared Codex/Claude permission-hook input and decision mapping |
+| `src/mcp/clients.ts` | Adds BuddyTG to Claude Code, Codex, Cursor, and VS Code, or prints MCP JSON config |
+| `src/public-error.ts` | Which failures an agent may see, passed across the process boundary with a per-call nonce |
 | `src/keychain.ts` | Effect secret-store service (macOS Keychain or a private user directory) |
 | `src/lock.ts` | Single-instance lockfile for each bot's update stream |
 | `src/prompt.ts` | Interactive and secret terminal prompts |
+| `scripts/release.ts` | Builds the four release archives and `SHA256SUMS` |
+| `site/` | Website for `tg.buddytools.org`, written in Blood, plus the install script |
 
 The Telegram client uses in-memory storage. After authenticated operations, its exported session is persisted in the local secret store rather than in a session file inside the project.
 

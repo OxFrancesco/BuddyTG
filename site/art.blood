@@ -1,0 +1,63 @@
+/// BuddyTG's own drawings: the mark, the icons and the dithered wash.
+/// Icons are on TTheme's grid: 24 x 24, 1.75 stroke, round ends, one coral detail.
+namespace site
+
+/// A chat bubble with a terminal prompt inside.
+priv const BUBBLE: str = "M7 4.25h10A2.75 2.75 0 0 1 19.75 7v7A2.75 2.75 0 0 1 17 16.75h-5.25L7.5 20.25v-3.5H7A2.75 2.75 0 0 1 4.25 14V7A2.75 2.75 0 0 1 7 4.25Z"
+priv const PROMPT: str = "m8.25 8.25 2.5 2.25-2.5 2.25"
+priv const CARET: str = "M13 12.75h2.75"
+
+/// The browser tab's icon can't read the page's tokens, so it follows the system's scheme itself.
+pub fn favicon() -> str {
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"2 2 20 20\" fill=\"none\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><style>path{stroke:#1d1c1a}.c{stroke:#e8654f}@media(prefers-color-scheme:dark){path{stroke:#eeeff1}.c{stroke:#e8654f}}</style><path d=\"${BUBBLE}\"/><path d=\"${PROMPT}\"/><path class=\"c\" d=\"${CARET}\"/></svg>\n"
+}
+
+pub fn mark() -> html.Html { drawing([BUBBLE, PROMPT], CARET) }
+
+pub fn icon(name: str) -> html.Html {
+    match name {
+        "search" => drawing(["M16.75 10.75a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z"], "m15.25 15.25 4.5 4.5")
+        "send" => drawing(["M19.75 4.25 4.5 9.75l6 3.75 3.75 6Z"], "m10.5 13.5 3.25-3.25")
+        "bookmark" => drawing(["M7.5 3.75h9a1.75 1.75 0 0 1 1.75 1.75v14.75L12 16.25l-6.25 4V5.5A1.75 1.75 0 0 1 7.5 3.75Z"], "M9.25 8.25h5.5")
+        "bell" => drawing(["M6.25 16.25V10.5a5.75 5.75 0 0 1 11.5 0v5.75l1.5 1.5H4.75Z"], "M10.25 20.25h3.5")
+        "key" => drawing(["M12.75 15.5a4.25 4.25 0 1 1-8.5 0 4.25 4.25 0 0 1 8.5 0Z", "m11.5 12.5 7.75-7.75"], "m15.75 8.25 2.75 2.75")
+        "upload" => drawing(["M4.75 14.75v2.5a2 2 0 0 0 2 2h10.5a2 2 0 0 0 2-2v-2.5"], "M12 14.75v-10M8.25 8.5 12 4.75l3.75 3.75")
+        "message" => drawing([BUBBLE], "M8.25 9h7.5M8.25 12.25h4.5")
+        "eye" => drawing(["M3.75 12S6.75 6.25 12 6.25 20.25 12 20.25 12 17.25 17.75 12 17.75 3.75 12 3.75 12Z"], "M14.25 12a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Z")
+        "archive" => drawing(["M4.25 5.25h15.5v4H4.25Z", "M5.75 9.25v8a2 2 0 0 0 2 2h8.5a2 2 0 0 0 2-2v-8"], "M10 12.75h4")
+        "leave" => drawing(["M13.25 4.75h-6a2 2 0 0 0-2 2v10.5a2 2 0 0 0 2 2h6"], "M10.5 12h9M16 8.5l3.5 3.5-3.5 3.5")
+        "remote" => drawing(["M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z", "M12 4c-4.5 4.75-4.5 11.25 0 16"], "M12 4c4.5 4.75 4.5 11.25 0 16M4.25 12h15.5")
+        "approve" => drawing(["M6.5 4.75h11a2.75 2.75 0 0 1 2.75 2.75v9a2.75 2.75 0 0 1-2.75 2.75h-11a2.75 2.75 0 0 1-2.75-2.75v-9A2.75 2.75 0 0 1 6.5 4.75Z"], "m8.25 12.25 2.5 2.5 5-5.25")
+        "copy" => drawing(["M10.5 8.25h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z"], "M5.5 15.5h-.25a1 1 0 0 1-1-1V6.25a2 2 0 0 1 2-2h8.25a1 1 0 0 1 1 1v.25")
+        _ => html.Html.empty()
+    }
+}
+
+priv fn drawing(lines: Vec<str>, accent: str) -> html.Html {
+    let paths = ""
+    for d in lines { paths.push("<path d=\"${d}\"/>") }
+    html.Html.raw_trusted("<svg class=\"icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\">${paths}<path class=\"icon-accent\" d=\"${accent}\"/></svg>")
+}
+
+/// An 8 x 8 ordered-dither ramp, empty at the top and full at the bottom, as one repeating strip.
+/// The stylesheet uses it as a mask, so the colour stays the theme's.
+pub fn dither(rows: u64) -> str {
+    let path = ""
+    for y in 0..rows {
+        for x in 0..8 {
+            // A cell is on once the ramp at its row passes the cell's own threshold.
+            if (bayer(x, y % 8) * 2 + 1) * rows < y * 128 { path.push("M${x} ${y}h1v1h-1z") }
+        }
+    }
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8 ${rows}\" width=\"8\" height=\"${rows}\" shape-rendering=\"crispEdges\"><path d=\"${path}\"/></svg>\n"
+}
+
+/// The 8 x 8 Bayer matrix's value at a cell, 0 to 63: the bits of x ^ y and y, interleaved from the lowest.
+priv fn bayer(x: u64, y: u64) -> u64 {
+    let v: u64 = 0
+    let mixed = x ^ y
+    for bit in 0..3 {
+        v = v * 4 + ((mixed >> bit) & 1) * 2 + ((y >> bit) & 1)
+    }
+    v
+}

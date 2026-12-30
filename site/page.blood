@@ -1,0 +1,199 @@
+/// The page's markup.
+namespace site
+
+priv const REPOSITORY: str = "https://github.com/OxFrancesco/BuddyTG"
+priv const INSTALL: str = "curl -fsSL https://tg.buddytools.org/install.sh | sh"
+
+priv struct Client { pub id: str, pub label: str, pub command: str }
+
+priv fn clients() -> Vec<Client> {
+    [
+        Client { id: "claude", label: "Claude Code", command: "buddytg mcp add claude" }
+        Client { id: "codex", label: "Codex", command: "buddytg mcp add codex" }
+        Client { id: "cursor", label: "Cursor", command: "buddytg mcp add cursor" }
+        Client { id: "vscode", label: "VS Code", command: "buddytg mcp add vscode" }
+        Client { id: "other", label: "Other", command: "buddytg mcp config" }
+    ]
+}
+
+pub fn page(c: Copy) -> html.Html fails { html.Error } {
+    let body = html.Html.concat([header()?, hero(c)?, setup(c)?, mcp(c)?, commands(c)?, safety(c)?, footer(c)?])
+    html.strict"""
+        <!DOCTYPE html>
+        <html lang="en" class="ttheme">
+        <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+        <title>${c.meta_title}</title>
+        <meta name="description" content="${c.meta_description}">
+        <meta name="color-scheme" content="light dark">
+        <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+        <meta name="theme-color" content="#111214" media="(prefers-color-scheme: dark)">
+        <link rel="canonical" href="https://tg.buddytools.org/">
+        <meta property="og:type" content="website">
+        <meta property="og:url" content="https://tg.buddytools.org/">
+        <meta property="og:title" content="${c.meta_title}">
+        <meta property="og:description" content="${c.meta_description}">
+        <meta property="og:image" content="https://tg.buddytools.org/og.png">
+        <meta name="twitter:card" content="summary_large_image">
+        <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+        <link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+        <link rel="preload" href="/fonts/plex-mono.woff2" as="font" type="font/woff2" crossorigin>
+        <link rel="stylesheet" href="/styles.css">
+        <script type="module" src="/page.js"></script>
+        </head>
+        <body>${body}</body>
+        </html>
+        """?
+}
+
+/// The picture shown when someone shares the link, photographed at 1200 x 630 into public/og.png.
+pub fn card(c: Copy) -> html.Html fails { html.Error } {
+    html.strict"""
+        <!DOCTYPE html>
+        <html lang="en" class="ttheme light">
+        <head><meta charset="utf-8"><title>${c.meta_title}</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/styles.css"></head>
+        <body class="card"><p class="brand">${mark()}BuddyTG</p><h1>${c.hero_title}</h1></body>
+        </html>
+        """?
+}
+
+priv fn header() -> html.Html fails { html.Error } {
+    html.strict"""
+        <a class="skip" href="#main">Skip to Content</a>
+        <header class="bar"><div class="wrap">
+        <a class="brand" href="/">${mark()}BuddyTG</a>
+        <nav aria-label="Sections"><a href="#setup">Setup</a><a href="#mcp">MCP</a><a href="#commands">Commands</a><a href="#safety">Safety</a></nav>
+        </div></header>
+        """?
+}
+
+priv fn hero(c: Copy) -> html.Html fails { html.Error } {
+    html.strict"""
+        <main id="main">
+        <section class="hero"><div class="wrap">
+        <h1>${c.hero_title}</h1>
+        <p class="lede">${c.hero_text}</p>
+        <div class="get">
+        <div class="field"><code id="install">${INSTALL}</code><button class="btn" type="button" data-copy="install">Copy</button></div>
+        <a class="btn quiet" href="${REPOSITORY}">${c.hero_secondary_button}</a>
+        </div>
+        <p class="fine">${rich(c.install_note)}</p>
+        ${demo(c)?}
+        </div></section>
+        """?
+}
+
+/// The visitor plays the owner: a tap in the chat answers the agent in the terminal.
+priv fn demo(c: Copy) -> html.Html fails { html.Error } {
+    html.strict"""
+        <div class="demo" data-demo data-state="asking">
+        <div class="window terminal ttheme dark">
+        <p class="window-title">Claude Code</p>
+        <div class="lines">
+        <p class="prompt">${c.demo_prompt}</p>
+        <p><b>buddytg_ask</b> ${c.demo_question}</p>
+        <div data-status role="status"><p class="state" data-waiting>${c.demo_waiting}</p><p data-after="a" hidden>${c.demo_after_a}</p><p data-after="b" hidden>${c.demo_after_b}</p></div>
+        </div>
+        </div>
+        <div class="window chat">
+        <p class="window-title">${c.demo_chat}</p>
+        <div class="lines">
+        <p class="bubble">${c.demo_question}</p>
+        <div class="keys" data-keys><button type="button" data-answer="a">${c.demo_option_a}</button><button type="button" data-answer="b">${c.demo_option_b}</button></div>
+        <p class="hint" data-hint>${c.demo_hint}</p>
+        <button class="btn quiet small" type="button" data-again hidden>${c.demo_again}</button>
+        </div>
+        </div>
+        </div>
+        """?
+}
+
+priv fn setup(c: Copy) -> html.Html fails { html.Error } {
+    let list = clients()
+    let tabs = html.each_indexed(list) { x, i => html.strict"""
+        <button type="button" role="tab" id="tab-${x.id}" aria-controls="client-command" aria-selected="${if i == 0 { "true" } else { "false" }}" tabindex="${if i == 0 { "0" } else { "-1" }}" data-command="${x.command}">${x.label}</button>
+        """? }?
+    html.strict"""
+        <section id="setup" class="ruled"><div class="wrap">
+        <div class="lead"><h2>${c.setup_title}</h2></div>
+        <ol class="cells three">
+        <li><h3>${c.setup_1_title}</h3><p>${rich(c.setup_1_text)}</p>${command("setup-login", "buddytg login")?}</li>
+        <li><h3>${c.setup_2_title}</h3><p>${rich(c.setup_2_text)}</p>
+        <div class="pick"><div class="tabs" role="tablist" aria-label="Coding agent">${tabs}</div>
+        <div role="tabpanel" id="client-command" aria-labelledby="tab-claude">${command("setup-client", "buddytg mcp add claude")?}</div></div></li>
+        <li><h3>${c.setup_3_title}</h3><p>${rich(c.setup_3_text)}</p>${command("setup-bot", "buddytg bot login")?}</li>
+        </ol>
+        <p class="note">${rich(c.setup_note)}</p>
+        </div></section>
+        """?
+}
+
+priv fn mcp(c: Copy) -> html.Html fails { html.Error } {
+    let groups = html.each(c.tool_groups) { g =>
+        let tools = html.each(g.tools) { t => html.strict"<div><dt>${t.name}</dt><dd>${t.text}</dd></div>"? }?
+        html.strict"""
+            <div class="cell">${icon(g.icon)}<h3>${g.title}</h3><p>${rich(g.text)}</p><dl class="rows">${tools}</dl></div>
+            """?
+    }?
+    html.strict"""
+        <section id="mcp" class="ruled"><div class="wrap">
+        <div class="lead"><h2>${c.mcp_title}</h2><p>${rich(c.mcp_text)}</p></div>
+        <div class="cells two">${groups}
+        <div class="cell">${icon("approve")}<h3>${c.hook_title}</h3><p>${rich(c.hook_text)}</p>${command("hook", "buddytg hook add claude")?}</div>
+        <div class="cell">${icon("remote")}<h3>${c.mcp_remote_title}</h3><p>${rich(c.mcp_remote_text)}</p>${command("remote", "buddytg mcp http --url https://buddytg.example.com")?}</div>
+        </div>
+        </div></section>
+        """?
+}
+
+priv fn commands(c: Copy) -> html.Html fails { html.Error } {
+    let rows = html.each(c.commands) { x => html.strict"<div><dt>${x.example}</dt><dd>${x.text}</dd></div>"? }?
+    html.strict"""
+        <section id="commands" class="ruled"><div class="wrap">
+        <div class="lead"><h2>${c.cli_title}</h2><p>${rich(c.cli_text)}</p></div>
+        <dl class="cells two commands">${rows}</dl>
+        </div></section>
+        """?
+}
+
+priv fn safety(c: Copy) -> html.Html fails { html.Error } {
+    let facts = html.each(c.safety) { f => html.strict"""
+        <div class="cell">${icon(f.icon)}<h3>${f.title}</h3><p>${rich(f.text)}</p></div>
+        """? }?
+    html.strict"""
+        <section id="safety" class="ruled"><div class="wrap">
+        <div class="lead"><h2>${c.safety_title}</h2></div>
+        <div class="cells three">${facts}</div>
+        </div></section>
+        </main>
+        """?
+}
+
+priv fn footer(c: Copy) -> html.Html fails { html.Error } {
+    html.strict"""
+        <footer class="ruled"><div class="wrap end">
+        <p>${c.footer_note}</p>
+        <a href="${REPOSITORY}">GitHub</a><a href="https://oddofrancesco.com">Francesco Oddo</a>
+        </div></footer>
+        """?
+}
+
+/// One command with its Copy button.
+priv fn command(id: str, text: str) -> html.Html fails { html.Error } {
+    html.strict"""
+        <div class="field small"><code id="${id}">${text}</code><button class="icon-btn" type="button" data-copy="${id}" aria-label="Copy command">${icon("copy")}</button></div>
+        """?
+}
+
+/// Text from copy.json, with `backticks` as code.
+pub fn rich(text: str) -> html.Html {
+    let b = html.Buffer.new()
+    let code = false
+    // The word joiner keeps the name on one line.
+    for part in text.replace("SHA-256", "SHA-\u{2060}256").split("`") {
+        if code { b.element("code", [], part) } else { b.text(part) }
+        code = !code
+    }
+    b.finish()
+}

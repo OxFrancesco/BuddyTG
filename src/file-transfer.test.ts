@@ -157,7 +157,7 @@ describe("openLocalUpload", () => {
       await writeFile(target, "private")
       await symlink(target, link)
 
-      expect(openLocalUpload(link, "document")).rejects.toThrow("symbolic links are not allowed")
+      await expect(openLocalUpload(link, "document")).rejects.toThrow("symbolic links are not allowed")
     }))
 
   test("rejects directories, empty files, and invalid photo content", () =>
@@ -169,9 +169,9 @@ describe("openLocalUpload", () => {
       await writeFile(empty, "")
       await writeFile(fakePhoto, "not a photo")
 
-      expect(openLocalUpload(nested, "document")).rejects.toThrow("regular file")
-      expect(openLocalUpload(empty, "document")).rejects.toThrow("empty files")
-      expect(openLocalUpload(fakePhoto, "photo")).rejects.toThrow("JPEG, PNG, or WebP")
+      await expect(openLocalUpload(nested, "document")).rejects.toThrow("regular file")
+      await expect(openLocalUpload(empty, "document")).rejects.toThrow("empty files")
+      await expect(openLocalUpload(fakePhoto, "photo")).rejects.toThrow("JPEG, PNG, or WebP")
     }))
 
   test("streams the opened file even if its path is replaced later", () =>
@@ -197,7 +197,7 @@ describe("openLocalUpload", () => {
       const source = await openLocalUpload(path, "document")
       try {
         await writeFile(path, new Uint8Array([4, 5, 6, 7]))
-        expect(assertUploadSourceUnchanged(source)).rejects.toThrow("changed after preflight")
+        await expect(assertUploadSourceUnchanged(source)).rejects.toThrow("changed after preflight")
       } finally {
         await source.handle.close()
       }
@@ -247,7 +247,7 @@ describe("private downloads", () => {
         mode: (await stat(target)).mode & 0o777,
       }).toEqual({ content: [1, 2, 3, 4], mode: 0o600 })
 
-      expect(
+      await expect(
         writePrivateDownload({
           chunks: (async function* () {
             yield new Uint8Array([9])
@@ -277,7 +277,7 @@ describe("private downloads", () => {
   test("removes partial data when the streaming size limit is exceeded", () =>
     withTempDirectory(async (directory) => {
       const target = await prepareDownloadTarget(directory, "limited.bin")
-      expect(
+      await expect(
         writePrivateDownload({
           chunks: (async function* () {
             yield new Uint8Array([1, 2, 3, 4, 5])

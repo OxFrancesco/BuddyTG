@@ -1,5 +1,6 @@
 import { Cause, Console, Effect, Runtime } from "effect"
 import { escapeTerminalText } from "./file-transfer"
+import { encodeFailure, ERROR_NONCE_ENV, publicFailure } from "./public-error"
 
 /**
  * Process entrypoint on the stable `Runtime.makeRunMain`.
@@ -34,7 +35,15 @@ const messageOf = (error: unknown) => (error instanceof Error ? error.message : 
 const reportFailure = (cause: Cause.Cause<unknown>) =>
   Cause.hasInterruptsOnly(cause)
     ? Effect.void
-    : Console.error(`Error: ${messageOf(Cause.squash(cause)).split("\n").map(escapeTerminalText).join("\n")}`)
+    : Effect.suspend(() => {
+        const error = Cause.squash(cause)
+        const nonce = process.env[ERROR_NONCE_ENV]
+        const failure = nonce ? publicFailure(error) : undefined
+        return Console.error([
+          `Error: ${messageOf(error).split("\n").map(escapeTerminalText).join("\n")}`,
+          ...(nonce && failure ? [encodeFailure(nonce, failure)] : []),
+        ].join("\n"))
+      })
 
 export const runMain = <A, E>(program: Effect.Effect<A, E>) =>
   runMainWithSignals(program.pipe(Effect.tapCause(reportFailure)), { disableErrorReporting: true })

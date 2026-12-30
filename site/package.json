@@ -3,13 +3,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "bun --hot ./dev.ts",
-    "build": "rm -rf dist && bun build ./index.html --outdir dist --minify --loader .woff2:file --loader .woff:file && cp -R public/. dist/",
-    "deploy": "bun run build && wrangler deploy"
+    "build": "rm -rf dist && blood run site.main -- dist && rm dist/card.html",
+    "dev": "rm -rf dist && blood run site.main -- dist && bun dev.ts",
+    "check": "blood test && blood check && blood lint && bun check.ts",
+    "deploy": "bun run check && bun run build && wrangler deploy"
   },
   "devDependencies": {
-    "@fontsource/chakra-petch": "^5",
-    "@fontsource/ibm-plex-mono": "^5",
     "wrangler": "^4"
   }
 }
