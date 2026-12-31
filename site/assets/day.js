@@ -25,7 +25,7 @@ let time = 0     // where the drawing is, following it
 let chosen = 0   // the stop picked on a short screen
 let moving = false
 let way = 0      // how far the scroll is through the stops, 0 to 3, before the rests
-let inside = true // whether the scene is on screen
+let held = true  // whether the page was still in the day when it was last drawn
 
 const start = () => day.offsetTop
 /** On a phone the words scroll away before the day starts to move. */
@@ -73,7 +73,7 @@ const settle = () => {
   // On a phone the stops wait until the phone is in place, or they would cover it.
   ground.toggleAttribute("data-waiting", !short.matches && scrollY < start() + lead() - 40)
   bar.toggleAttribute("data-over", !narrow.matches && scrollY < start() + 8 + (short.matches ? 0 : length()))
-  inside = scrollY < start() + day.offsetHeight - 120
+  held = scrollY <= (short.matches ? start() + day.offsetHeight - 120 : placeOf(LAST) + 4)
   const near = Math.round(time)
   stops.forEach((stop, i) => stop.setAttribute("aria-current", String(i === near)))
   if (Math.abs(time - near) < 0.05) enter(near)
@@ -225,17 +225,17 @@ chat.replaceChildren()
 time = calm.matches ? Math.round(read()) : read()
 addEventListener("scroll", move, { passive: true })
 // Turning a phone or resizing a window keeps the hour, whatever that does to the page's length.
-let width = innerWidth
+// A new height alone changes nothing: a phone's address bar does that all the time.
+let width = innerWidth, wasShort = short.matches
 addEventListener("resize", () => {
-  if (innerWidth !== width) {
+  if (innerWidth !== width || short.matches !== wasShort) {
+    if (wasShort) way = chosen
+    if (held && (scrollY > 0 || way > 0)) {
+      if (short.matches) chosen = Math.round(wasShort ? chosen : time)
+      if (short.matches !== wasShort || (way > 0 && !short.matches)) scrollTo({ top: short.matches ? start() : placeOf(way), behavior: "instant" })
+    } else if (short.matches && !wasShort) chosen = held ? 0 : LAST
     width = innerWidth
-    if (inside) {
-      if (short.matches) { chosen = Math.round(time); if (way > 0) scrollTo({ top: start(), behavior: "instant" }) }
-      else {
-        if (chosen) { way = chosen; chosen = 0 }
-        if (way > 0) scrollTo({ top: placeOf(way), behavior: "instant" })
-      }
-    }
+    wasShort = short.matches
   }
   move()
 })

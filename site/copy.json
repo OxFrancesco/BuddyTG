@@ -47,7 +47,7 @@
   "cans": [
     {
       "title": "Asks you a question",
-      "text": "Your own bot sends buttons, like euros or dollars on a price list. It waits about nine minutes for your answer, or up to an hour if your agent asks for longer."
+      "text": "Your own bot sends buttons, like euros or dollars on a price list. It waits about nine minutes for your answer unless your agent asks for longer."
     },
     {
       "title": "Searches your chats",

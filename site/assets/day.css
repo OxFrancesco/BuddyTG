@@ -76,6 +76,14 @@ canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; 
   .night .cell { padding: 32px 20px; }
   .morning .words { padding-top: 60px; }
 }
+/* Very small upright screens: a tighter phone, so the longest talk still fits. */
+@media (max-width: 760px) and (max-height: 540px) and (orientation: portrait) {
+  .hand { padding-top: 12px; }
+  .phone { width: 80vw; height: calc(var(--hold) - 64px - 12px - 68px); padding: 12px 12px 14px; border-radius: 32px; }
+  .phone .who { display: none; }
+  .phone .bubble { max-width: 92%; padding: 7px 11px; font-size: 14px; line-height: 1.35; }
+  .chat { padding-top: 0; }
+}
 /* Too short to hold still, such as a phone on its side: the stops move the day. The same query is in day.js. */
 @media (max-height: 600px) and (orientation: landscape) {
   .day { --hold: 620px; --under: 0px; height: var(--hold); }
