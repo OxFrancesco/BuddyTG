@@ -47,7 +47,7 @@
   "cans": [
     {
       "title": "Asks you a question",
-      "text": "Your own bot sends buttons, like euros or dollars on a price list, and carries on with your answer."
+      "text": "Your own bot sends buttons, like euros or dollars on a price list. It waits about nine minutes for your answer, or up to an hour if your agent asks for longer."
     },
     {
       "title": "Searches your chats",
@@ -55,7 +55,7 @@
     },
     {
       "title": "Saves things for later",
-      "text": "It saves notes or links to Saved Messages and labels them, like a train booking under Travel."
+      "text": "It saves notes or links to Saved Messages and can label them, like a train booking under Travel. Labels need Telegram Premium."
     },
     {
       "title": "Tells you when done",
@@ -70,7 +70,7 @@
     },
     {
       "title": "Sending to other people",
-      "text": "Files always wait until you tap Send File in Telegram. Approvals are off by default. Text messages to other people wait only after you turn approvals on."
+      "text": "Files your agent sends through its BuddyTG connection wait until you tap Send File. Approvals are off by default. Text messages and command line files to other people wait only with approvals on."
     },
     {
       "title": "What your agent reads",
@@ -82,7 +82,7 @@
     }
   ],
   "start_title": "Set up BuddyTG for tomorrow morning",
-  "start_text": "Paste one line on your computer, link Telegram by scanning a code with your phone, then connect your agent. The first time, you need a free developer key pair from my.telegram.org.",
+  "start_text": "Paste one line on your computer, link Telegram by scanning a code with your phone, then connect your agent. You need a free developer key pair from my.telegram.org once. Questions and notices need your own Telegram bot, which you make for free with @BotFather.",
   "guide_link": "Read the Guide",
   "guide_nav": "Guide",
   "guide_title": "Install BuddyTG",
@@ -264,7 +264,7 @@
     {
       "icon": "upload",
       "title": "Confirmed File Uploads",
-      "text": "When an agent requests a file upload, BuddyTG sends a Telegram message that names the recipient and the file. The upload does not start until you tap Send file."
+      "text": "Through the MCP tool, BuddyTG sends a Telegram message naming the recipient and file, and uploads only after you tap Send file. In a terminal, `buddytg file send` checks the recipient ID with `--confirm-to` instead. It waits for a tap only with approvals on when sending to others."
     },
     {
       "icon": "message",
@@ -293,5 +293,6 @@
   "setup_2_title": "Connect your coding agent",
   "setup_2_text": "Register the local MCP server in Claude Code, Codex, Cursor, or VS Code, or print the JSON block to paste into another client.",
   "setup_3_title": "Add your own bot",
-  "setup_3_text": "Notifications, questions, and approvals need your own bot. Create one with @BotFather, send it `/start`, and paste its token when prompted."
+  "setup_3_text": "Notifications, questions, and approvals need your own bot. Create one with @BotFather, send it `/start`, and paste its token when prompted.",
+  "chat_name": "Telegram Chat Messages"
 }

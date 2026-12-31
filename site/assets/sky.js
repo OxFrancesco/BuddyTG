@@ -24,18 +24,21 @@ const ink = (hex) => {
 export const PAPER = ink("#ffffff"), INK = ink("#1d1c1a"), CORAL = ink("#e8654f"), NIGHT = ink("#111214"), GROUND = ink("#090a0b")
 export const MOON = ink("#eeeff1"), SLATE = ink("#313238"), STONE = ink("#c9c5bc"), DIM = ink("#5f5e59")
 
-/** Calls draw(pixels, columns, rows, size) after a resize and whenever the returned function is called, once a frame at most. */
+/** Calls draw(pixels, columns, rows, size) after a resize and whenever the returned function is called: once a frame at most, and only while the canvas is near the screen. */
 export function cells(canvas, size, draw) {
   const context = canvas.getContext("2d")
-  let image, pixels, cell = 1, asked = false
+  let image, pixels, cell = 1, asked = false, near = true, late = false
+  const now = () => {
+    draw(pixels, image.width, image.height, cell)
+    context.putImageData(image, 0, 0)
+  }
   const ask = () => {
+    if (!near) { late = true; return }
     if (asked) return
     asked = true
     requestAnimationFrame(() => {
       asked = false
-      if (!image) return
-      draw(pixels, image.width, image.height, cell)
-      context.putImageData(image, 0, 0)
+      if (image) now()
     })
   }
   new ResizeObserver(() => {
@@ -46,8 +49,13 @@ export function cells(canvas, size, draw) {
     canvas.height = Math.ceil(height / cell)
     image = context.createImageData(canvas.width, canvas.height)
     pixels = new Uint32Array(image.data.buffer)
-    ask()
+    // Resizing clears the canvas, so draw before the browser shows it.
+    now()
   }).observe(canvas)
+  new IntersectionObserver((entries) => {
+    near = entries.at(-1).isIntersecting
+    if (near && late) { late = false; ask() }
+  }, { rootMargin: "120px" }).observe(canvas)
   return ask
 }
 export const cellSize = (width) => (width < 1000 ? 4 : width < 1800 ? 5 : 7)

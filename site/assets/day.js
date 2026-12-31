@@ -6,7 +6,7 @@ if (["#setup", "#mcp", "#commands", "#safety"].includes(location.hash)) location
 
 const day = document.querySelector("[data-day]")
 const find = (name) => day.querySelector(name)
-const canvas = find("canvas"), words = find(".words > div"), title = find("h1"), lede = find(".lede"), ground = find(".ground"), layer = find(".hand"), phone = find(".phone"), clock = find(".clock"), chat = find(".chat")
+const canvas = find("canvas"), sky = find(".sky"), button = find(".btn"), words = find(".words > div"), title = find("h1"), lede = find(".lede"), ground = find(".ground"), layer = find(".hand"), phone = find(".phone"), clock = find(".clock"), chat = find(".chat")
 const stops = [...find(".stops").children], bar = document.querySelector(".bar")
 const beats = [...chat.children].map((item) => ({
   minutes: Number(item.dataset.time.slice(0, 2)) * 60 + Number(item.dataset.time.slice(3)),
@@ -15,8 +15,8 @@ const beats = [...chat.children].map((item) => ({
 }))
 const LAST = beats.length - 1
 const narrow = matchMedia("(max-width: 760px)")
-/** Too short to hold the scene still while the page scrolls: the stops move the day instead. */
-const short = matchMedia("(max-height: 520px)")
+/** Too short to hold the scene still while the page scrolls: the stops move the day instead. The same query is in day.css. */
+const short = matchMedia("(max-height: 600px) and (orientation: landscape)")
 
 // ---- Where the day is
 
@@ -24,17 +24,19 @@ let aim = 0      // where the scroll says the day is, 0 to 3
 let time = 0     // where the drawing is, following it
 let chosen = 0   // the stop picked on a short screen
 let moving = false
+let way = 0      // how far the scroll is through the stops, 0 to 3, before the rests
+let inside = true // whether the scene is on screen
 
 const start = () => day.offsetTop
 /** On a phone the words scroll away before the day starts to move. */
 const lead = () => (narrow.matches ? Math.max(0, layer.parentElement.offsetTop - 64 - 24) : 0)
 /** Measured from the scene, not the window: a phone's address bar changes the window while scrolling. */
-const length = () => day.offsetHeight - canvas.offsetHeight - lead()
+const length = () => day.offsetHeight - sky.offsetHeight - lead()
 const placeOf = (stop) => start() + lead() + (length() * stop) / LAST
 /** Rests at each stop for half of the way, so a message can be read without the sun running off. */
 const read = () => {
   if (short.matches) return chosen
-  const way = clamp((scrollY - start() - lead()) / length()) * LAST
+  way = clamp((scrollY - start() - lead()) / length()) * LAST
   const from = Math.min(LAST - 1, Math.floor(way))
   const t = clamp((way - from - 0.35) / 0.5)
   return from + t * t * (3 - 2 * t)
@@ -69,8 +71,9 @@ const settle = () => {
   }
   // The bar is clear over the sky while the scene holds still, and solid once words pass under it.
   // On a phone the stops wait until the phone is in place, or they would cover it.
-  ground.toggleAttribute("data-waiting", scrollY < start() + lead() - 40)
+  ground.toggleAttribute("data-waiting", !short.matches && scrollY < start() + lead() - 40)
   bar.toggleAttribute("data-over", !narrow.matches && scrollY < start() + 8 + (short.matches ? 0 : length()))
+  inside = scrollY < start() + day.offsetHeight - 120
   const near = Math.round(time)
   stops.forEach((stop, i) => stop.setAttribute("aria-current", String(i === near)))
   if (Math.abs(time - near) < 0.05) enter(near)
@@ -109,6 +112,9 @@ const leave = () => {
   notes = []
   lit = 0.35
   chat.dataset.leaving = ""
+  // What is fading out can't be tapped any more, and the keyboard's place stays in the chat.
+  if (chat.contains(document.activeElement) && document.activeElement !== chat) chat.focus({ preventScroll: true })
+  for (const old of chat.children) old.inert = true
 }
 async function enter(stop) {
   if (at === stop) return
@@ -130,18 +136,19 @@ async function enter(stop) {
     const button = document.createElement("button")
     button.type = "button"
     button.textContent = option.label
-    button.addEventListener("click", () => reply(stop, option, keys))
+    button.addEventListener("click", (event) => reply(stop, option, keys, event.detail === 0))
     return button
   }))
   chat.append(bubble(message), keys)
 }
-async function reply(stop, option, keys) {
+/** `quietly`: chosen with a keyboard or a screen reader, so the page stays where it is afterwards. */
+async function reply(stop, option, keys, quietly) {
+  if (at !== stop || said[stop]) return
   const mine = ++visit, live = () => mine === visit
-  const byKeyboard = keys.contains(document.activeElement) && document.activeElement.matches(":focus-visible")
   said[stop] = option
   navigator.vibrate?.(10)
+  if (quietly) chat.focus({ preventScroll: true })
   keys.replaceWith(bubble(option.label, true))
-  if (byKeyboard) chat.focus({ preventScroll: true })
   touched = false
   if (!(await carry(live, true))) return
   await wait(420)
@@ -150,7 +157,7 @@ async function reply(stop, option, keys) {
   chat.append(bubble(option.reply))
   // The day goes on by itself, unless the visitor has done something since.
   await wait(2300)
-  if (live() && !touched && !calm.matches && stop < LAST) go(stop + 1)
+  if (live() && !quietly && !touched && !calm.matches && stop < LAST) go(stop + 1)
 }
 let touched = false
 for (const event of ["wheel", "touchstart", "keydown", "pointerdown"]) addEventListener(event, () => { touched = true }, { passive: true })
@@ -166,7 +173,7 @@ stops.forEach((stop, i) => stop.addEventListener("click", () => go(i)))
 const along = (values) => { const i = Math.min(LAST - 1, Math.floor(time)); return mix(values[i], values[i + 1], time - i) }
 const paint = cells(canvas, cellSize, (pixels, columns, rows, size) => {
   const box = canvas.getBoundingClientRect(), hand = phone.getBoundingClientRect(), text = words.getBoundingClientRect(), line = lede.getBoundingClientRect()
-  const small = narrow.matches, left = (hand.left - box.left) / size, home = Math.round(columns * (small ? 0.12 : 0.17))
+  const small = narrow.matches, left = (hand.left - box.left) / size, home = small ? Math.round(columns * 0.12) : Math.round((button.getBoundingClientRect().right - box.left) / size) + 15
   const right = (line.right - box.left) / size + 5, above = (title.getBoundingClientRect().top - box.top) / size - 2, bottom = (text.bottom - box.top) / size + 1
   // The glow starts under the words, so nothing sits behind them.
   const from = small ? 0.39 * rows : Math.max(0.39 * rows, (line.bottom - box.top) / size + 2)
@@ -215,9 +222,22 @@ const paint = cells(canvas, cellSize, (pixels, columns, rows, size) => {
 })
 
 chat.replaceChildren()
-chat.tabIndex = -1
 time = calm.matches ? Math.round(read()) : read()
 addEventListener("scroll", move, { passive: true })
-addEventListener("resize", move)
+// Turning a phone or resizing a window keeps the hour, whatever that does to the page's length.
+let width = innerWidth
+addEventListener("resize", () => {
+  if (innerWidth !== width) {
+    width = innerWidth
+    if (inside) {
+      if (short.matches) { chosen = Math.round(time); if (way > 0) scrollTo({ top: start(), behavior: "instant" }) }
+      else {
+        if (chosen) { way = chosen; chosen = 0 }
+        if (way > 0) scrollTo({ top: placeOf(way), behavior: "instant" })
+      }
+    }
+  }
+  move()
+})
 document.fonts.ready.then(move)
 move()

@@ -87,7 +87,7 @@ priv fn bar(theme: str, links: html.Html) -> html.Html fails { html.Error } {
 /// Without JavaScript the phone shows the first message. day.js reads all four from here.
 priv fn day(c: Copy) -> html.Html fails { html.Error } {
     let beats = html.each(c.beats) { b => html.strict"""
-        <li data-time="${b.time}"><p class="bubble">${b.message}</p><div class="keys"><button type="button" data-reply="${b.reply_a}">${b.a}</button><button type="button" data-reply="${b.reply_b}">${b.b}</button></div></li>
+        <div data-time="${b.time}"><p class="bubble">${b.message}</p><div class="keys"><button type="button" data-reply="${b.reply_a}">${b.a}</button><button type="button" data-reply="${b.reply_b}">${b.b}</button></div></div>
         """? }?
     let stops = html.each(c.beats) { b => html.strict"<button type=\"button\">${b.place}</button>"? }?
     html.strict"""
@@ -102,7 +102,7 @@ priv fn day(c: Copy) -> html.Html fails { html.Error } {
         <div class="reach"><div class="hand wrap"><div class="phone">
         <p class="clock">${c.beats[0].time}</p>
         <p class="who">${c.day_chat}</p>
-        <ul class="chat" aria-live="polite">${beats}</ul>
+        <div class="chat" role="log" aria-label="${c.chat_name}" tabindex="-1">${beats}</div>
         </div></div></div>
         <div class="ground"><div class="stops wrap" role="group" aria-label="Time of day">${stops}</div></div>
         </section>

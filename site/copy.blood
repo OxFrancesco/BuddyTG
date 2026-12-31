@@ -33,6 +33,8 @@ namespace site
     pub day_title: str
     pub day_text: str
     pub day_chat: str
+    /// What screen readers call the list of messages.
+    pub chat_name: str
     pub beats: Vec<Beat>
     pub copy_button: str
     pub can_title: str
