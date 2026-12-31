@@ -1,6 +1,9 @@
 /** The day: scrolling moves the sun, and at four stops the agent at home writes to the phone. */
 import { calm, cells, cellSize, clamp, CORAL, DIM, farHill, glide, GROUND, house, INK, MOON, mix, nearHill, NIGHT, over, PAPER, SLATE, STONE, threshold, wait } from "/sky.js"
 
+// The front page used to hold the guide, so its old links still point here.
+if (["#setup", "#mcp", "#commands", "#safety"].includes(location.hash)) location.replace(`/guide${location.hash}`)
+
 const day = document.querySelector("[data-day]")
 const find = (name) => day.querySelector(name)
 const canvas = find("canvas"), words = find(".words > div"), title = find("h1"), lede = find(".lede"), ground = find(".ground"), layer = find(".hand"), phone = find(".phone"), clock = find(".clock"), chat = find(".chat")
@@ -25,7 +28,8 @@ let moving = false
 const start = () => day.offsetTop
 /** On a phone the words scroll away before the day starts to move. */
 const lead = () => (narrow.matches ? Math.max(0, layer.parentElement.offsetTop - 64 - 24) : 0)
-const length = () => day.offsetHeight - innerHeight - lead()
+/** Measured from the scene, not the window: a phone's address bar changes the window while scrolling. */
+const length = () => day.offsetHeight - canvas.offsetHeight - lead()
 const placeOf = (stop) => start() + lead() + (length() * stop) / LAST
 /** Rests at each stop for half of the way, so a message can be read without the sun running off. */
 const read = () => {
