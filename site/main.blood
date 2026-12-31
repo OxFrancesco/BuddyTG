@@ -9,15 +9,16 @@ pub fn main() fails { std.sys.IoError, std.Malformed, std.json.Bad, html.Error }
         std.sys.Fs.make_dir_all("${out}/fonts")?
 
         let copy = std.json.decode<Copy>(std.sys.Fs.read_text("copy.json")?)?
-        std.sys.write_text("${out}/index.html", page(copy)?.as_str())?
-        std.sys.write_text("${out}/card.html", card(copy)?.as_str())?
+        std.sys.write_text("${out}/index.html", home(copy)?.as_str())?
+        std.sys.write_text("${out}/guide.html", guide(copy)?.as_str())?
         std.sys.write_text("${out}/favicon.svg", favicon())?
-        std.sys.write_text("${out}/dither.svg", dither(48))?
 
         let tokens = std.sys.Fs.read_text("assets/ttheme.tokens.css")?
         let styles = std.sys.Fs.read_text("assets/styles.css")?
         std.sys.write_text("${out}/styles.css", "${tokens}\n${styles}")?
-        std.sys.Fs.write("${out}/page.js", std.sys.Fs.read("assets/page.js")?)?
+        for file in ["page.js", "sky.js", "day.js", "after.js", "day.css"] {
+            std.sys.Fs.write("${out}/${file}", std.sys.Fs.read("assets/${file}")?)?
+        }
         for file in std.sys.Fs.list("assets/fonts")? {
             std.sys.Fs.write("${out}/fonts/${file.name}", std.sys.Fs.read("assets/fonts/${file.name}")?)?
         }

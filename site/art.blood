@@ -1,4 +1,4 @@
-/// BuddyTG's own drawings: the mark, the icons and the dithered wash.
+/// BuddyTG's own drawings: the mark and the icons. The dithered scenes are in assets/sky.js.
 /// Icons are on TTheme's grid: 24 x 24, 1.75 stroke, round ends, one coral detail.
 namespace site
 
@@ -38,27 +38,4 @@ priv fn drawing(lines: Vec<str>, accent: str) -> html.Html {
     let paths = ""
     for d in lines { paths.push("<path d=\"${d}\"/>") }
     html.Html.raw_trusted("<svg class=\"icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\">${paths}<path class=\"icon-accent\" d=\"${accent}\"/></svg>")
-}
-
-/// An 8 x 8 ordered-dither ramp, empty at the top and full at the bottom, as one repeating strip.
-/// The stylesheet uses it as a mask, so the colour stays the theme's.
-pub fn dither(rows: u64) -> str {
-    let path = ""
-    for y in 0..rows {
-        for x in 0..8 {
-            // A cell is on once the ramp at its row passes the cell's own threshold.
-            if (bayer(x, y % 8) * 2 + 1) * rows < y * 128 { path.push("M${x} ${y}h1v1h-1z") }
-        }
-    }
-    "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8 ${rows}\" width=\"8\" height=\"${rows}\" shape-rendering=\"crispEdges\"><path d=\"${path}\"/></svg>\n"
-}
-
-/// The 8 x 8 Bayer matrix's value at a cell, 0 to 63: the bits of x ^ y and y, interleaved from the lowest.
-priv fn bayer(x: u64, y: u64) -> u64 {
-    let v: u64 = 0
-    let mixed = x ^ y
-    for bit in 0..3 {
-        v = v * 4 + ((mixed >> bit) & 1) * 2 + ((y >> bit) & 1)
-    }
-    v
 }

@@ -14,24 +14,39 @@ namespace site
 
 @derive(std.Json) pub struct Fact { pub icon: str, pub title: str, pub text: str }
 
+/// One stop of the day: what the agent writes, the two answers, and what it says to each.
+@derive(std.Json) pub struct Beat {
+    pub time: str
+    pub place: str
+    pub message: str
+    pub a: str
+    pub b: str
+    pub reply_a: str
+    pub reply_b: str
+}
+
+@derive(std.Json) pub struct Point { pub title: str, pub text: str }
+
 @derive(std.Json) pub struct Copy {
     pub meta_title: str
     pub meta_description: str
-    pub hero_title: str
-    pub hero_text: str
-    pub hero_secondary_button: str
+    pub day_title: str
+    pub day_text: str
+    pub day_chat: str
+    pub beats: Vec<Beat>
+    pub copy_button: str
+    pub can_title: str
+    pub cans: Vec<Point>
+    pub yours_title: str
+    pub yours: Vec<Point>
+    pub start_title: str
+    pub start_text: str
+    pub guide_link: str
+    pub guide_nav: str
+    pub guide_title: str
+    pub guide_meta_title: str
+    pub guide_meta_description: str
     pub install_note: str
-    pub demo_prompt: str
-    pub demo_waiting: str
-    pub demo_chat: str
-    pub demo_question: str
-    pub demo_option_a: str
-    pub demo_option_b: str
-    pub demo_hint: str
-    pub demo_after_a: str
-    pub demo_after_b: str
-    pub demo_again: str
-    pub setup_title: str
     pub setup_1_title: str
     pub setup_1_text: str
     pub setup_2_title: str

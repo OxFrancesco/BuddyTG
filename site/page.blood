@@ -1,4 +1,4 @@
-/// The page's markup.
+/// The markup of the front page and the guide.
 namespace site
 
 priv const REPOSITORY: str = "https://github.com/OxFrancesco/BuddyTG"
@@ -16,97 +16,131 @@ priv fn clients() -> Vec<Client> {
     ]
 }
 
-pub fn page(c: Copy) -> html.Html fails { html.Error } {
-    let body = html.Html.concat([header()?, hero(c)?, setup(c)?, mcp(c)?, commands(c)?, safety(c)?, footer(c)?])
-    html.strict"""
-        <!DOCTYPE html>
-        <html lang="en" class="ttheme">
-        <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-        <title>${c.meta_title}</title>
-        <meta name="description" content="${c.meta_description}">
+/// The front page: a day away from the desk, then the night, then the next sunrise.
+/// Its light follows the hours, so it doesn't change with the visitor's dark mode.
+/// The link preview, public/og.png, is this page at the third stop, photographed at 1200 x 630 without the bar and the stops.
+pub fn home(c: Copy) -> html.Html fails { html.Error } {
+    let body = html.Html.concat([bar("ttheme light", html.strict"""
+        <a href="/guide">${c.guide_nav}</a><a href="${REPOSITORY}">GitHub</a>
+        """?)?, day(c)?, after(c)?, morning(c)?])
+    document(About { title: c.meta_title.clone(), description: c.meta_description.clone(), url: "https://tg.buddytools.org/", theme: "ttheme light" }, html.strict"""
+        <meta name="theme-color" content="#ffffff">
+        <link rel="stylesheet" href="/day.css">
+        <script type="module" src="/day.js"></script>
+        <script type="module" src="/after.js"></script>
+        """?, body)?
+}
+
+/// Every step, command and setting.
+pub fn guide(c: Copy) -> html.Html fails { html.Error } {
+    let body = html.Html.concat([bar("", html.strict"""
+        <a href="#setup">Setup</a><a href="#mcp">MCP</a><a href="#commands">Commands</a><a href="#safety">Safety</a>
+        """?)?, setup(c)?, mcp(c)?, commands(c)?, safety(c)?, footer(c)?])
+    document(About { title: c.guide_meta_title.clone(), description: c.guide_meta_description.clone(), url: "https://tg.buddytools.org/guide", theme: "ttheme" }, html.strict"""
         <meta name="color-scheme" content="light dark">
         <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
         <meta name="theme-color" content="#111214" media="(prefers-color-scheme: dark)">
-        <link rel="canonical" href="https://tg.buddytools.org/">
+        """?, body)?
+}
+
+priv struct About { pub title: str, pub description: str, pub url: str, pub theme: str }
+
+priv fn document(about: About, head: html.Html, body: html.Html) -> html.Html fails { html.Error } {
+    html.strict"""
+        <!DOCTYPE html>
+        <html lang="en" class="${about.theme}">
+        <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+        <title>${about.title}</title>
+        <meta name="description" content="${about.description}">
+        <link rel="canonical" href="${about.url}">
         <meta property="og:type" content="website">
-        <meta property="og:url" content="https://tg.buddytools.org/">
-        <meta property="og:title" content="${c.meta_title}">
-        <meta property="og:description" content="${c.meta_description}">
+        <meta property="og:url" content="${about.url}">
+        <meta property="og:title" content="${about.title}">
+        <meta property="og:description" content="${about.description}">
         <meta property="og:image" content="https://tg.buddytools.org/og.png">
         <meta name="twitter:card" content="summary_large_image">
         <link rel="icon" href="/favicon.svg" type="image/svg+xml">
         <link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-        <link rel="preload" href="/fonts/plex-mono.woff2" as="font" type="font/woff2" crossorigin>
+        <link rel="preload" href="/fonts/plex-mono-500.woff2" as="font" type="font/woff2" crossorigin>
         <link rel="stylesheet" href="/styles.css">
         <script type="module" src="/page.js"></script>
+        ${head}
         </head>
         <body>${body}</body>
         </html>
         """?
 }
 
-/// The picture shown when someone shares the link, photographed at 1200 x 630 into public/og.png.
-pub fn card(c: Copy) -> html.Html fails { html.Error } {
-    html.strict"""
-        <!DOCTYPE html>
-        <html lang="en" class="ttheme light">
-        <head><meta charset="utf-8"><title>${c.meta_title}</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/styles.css"></head>
-        <body class="card"><p class="brand">${mark()}BuddyTG</p><h1>${c.hero_title}</h1></body>
-        </html>
-        """?
-}
-
-priv fn header() -> html.Html fails { html.Error } {
+priv fn bar(theme: str, links: html.Html) -> html.Html fails { html.Error } {
     html.strict"""
         <p class="unseen" role="status" data-announce></p>
         <a class="skip" href="#main">Skip to Content</a>
-        <header class="bar"><div class="wrap">
+        <header class="bar ${theme}"><div class="wrap">
         <a class="brand" href="/">${mark()}BuddyTG</a>
-        <nav aria-label="Sections"><a href="#setup">Setup</a><a href="#mcp">MCP</a><a href="#commands">Commands</a><a href="#safety">Safety</a></nav>
+        <nav aria-label="Pages">${links}</nav>
         </div></header>
         """?
 }
 
-priv fn hero(c: Copy) -> html.Html fails { html.Error } {
+/// Without JavaScript the phone shows the first message. day.js reads all four from here.
+priv fn day(c: Copy) -> html.Html fails { html.Error } {
+    let beats = html.each(c.beats) { b => html.strict"""
+        <li data-time="${b.time}"><p class="bubble">${b.message}</p><div class="keys"><button type="button" data-reply="${b.reply_a}">${b.a}</button><button type="button" data-reply="${b.reply_b}">${b.b}</button></div></li>
+        """? }?
+    let stops = html.each(c.beats) { b => html.strict"<button type=\"button\">${b.place}</button>"? }?
     html.strict"""
         <main id="main">
-        <section class="hero"><div class="wrap">
-        <h1>${c.hero_title}</h1>
-        <p class="lede">${c.hero_text}</p>
-        <div class="get">
-        <div class="field"><code id="install">${INSTALL}</code><button class="btn" type="button" data-copy="install">Copy</button></div>
-        <a class="btn quiet" href="${REPOSITORY}">${c.hero_secondary_button}</a>
-        </div>
-        <p class="fine">${rich(c.install_note)}</p>
-        ${demo(c)?}
-        </div></section>
+        <section class="day ttheme light" data-day>
+        <div class="sky"><canvas aria-hidden="true"></canvas></div>
+        <div class="words wrap"><div>
+        <h1>${c.day_title}</h1>
+        <p class="lede">${c.day_text}</p>
+        <button class="btn big" type="button" data-copy="install">${c.copy_button}</button>
+        </div></div>
+        <div class="reach"><div class="hand wrap"><div class="phone">
+        <p class="clock">${c.beats[0].time}</p>
+        <p class="who">${c.day_chat}</p>
+        <ul class="chat" aria-live="polite">${beats}</ul>
+        </div></div></div>
+        <div class="ground"><div class="stops wrap" role="group" aria-label="Time of day">${stops}</div></div>
+        </section>
         """?
 }
 
-/// The visitor plays the owner: a tap in the chat answers the agent in the terminal.
-priv fn demo(c: Copy) -> html.Html fails { html.Error } {
+priv fn after(c: Copy) -> html.Html fails { html.Error } {
+    let scenes = ["ask", "find", "save", "done"]
+    let cans = html.each_indexed(c.cans) { x, i => html.strict"""
+        <div class="cell"><canvas data-scene="${scenes[i]}" aria-hidden="true"></canvas><h3>${x.title}</h3><p>${x.text}</p></div>
+        """? }?
+    let icons = ["key", "send", "eye", "archive"]
+    let yours = html.each_indexed(c.yours) { x, i => html.strict"""
+        <div class="cell">${icon(icons[i])}<h3>${x.title}</h3><p>${x.text}</p></div>
+        """? }?
     html.strict"""
-        <div class="demo" data-demo data-state="asking">
-        <div class="window terminal ttheme dark">
-        <p class="window-title">Claude Code</p>
-        <div class="lines">
-        <p class="prompt">${c.demo_prompt}</p>
-        <p><b>buddytg_ask</b> ${c.demo_question}</p>
-        <div data-status role="status"><p class="state" data-waiting>${c.demo_waiting}</p><p data-after="a" hidden>${c.demo_after_a}</p><p data-after="b" hidden>${c.demo_after_b}</p></div>
+        <div class="night ttheme dark">
+        <section class="ruled"><div class="wrap"><div class="lead"><h2>${c.can_title}</h2></div><div class="cells two">${cans}</div></div></section>
+        <section class="ruled"><div class="wrap"><div class="lead"><h2>${c.yours_title}</h2></div><div class="cells two">${yours}</div></div></section>
         </div>
+        """?
+}
+
+priv fn morning(c: Copy) -> html.Html fails { html.Error } {
+    html.strict"""
+        <section class="morning ttheme dark" data-morning>
+        <canvas aria-hidden="true"></canvas>
+        <div class="wrap"><div class="words">
+        <h2>${c.start_title}</h2>
+        <p class="lede">${c.start_text}</p>
+        <div class="get">
+        <div class="field"><code id="install">${INSTALL}</code><button class="btn" type="button" data-copy="install">Copy</button></div>
+        <a class="btn quiet" href="/guide">${c.guide_link}</a>
         </div>
-        <div class="window chat">
-        <p class="window-title">${c.demo_chat}</p>
-        <div class="lines">
-        <p class="bubble">${c.demo_question}</p>
-        <div class="keys" data-keys><button type="button" data-answer="a">${c.demo_option_a}</button><button type="button" data-answer="b">${c.demo_option_b}</button></div>
-        <p class="hint" data-hint>${c.demo_hint}</p>
-        <button class="btn quiet small" type="button" data-again hidden>${c.demo_again}</button>
-        </div>
-        </div>
-        </div>
+        </div></div>
+        <footer class="wrap end"><p>${c.footer_note}</p><a href="${REPOSITORY}">GitHub</a><a href="https://oddofrancesco.com">Francesco Oddo</a></footer>
+        </section>
+        </main>
         """?
 }
 
@@ -116,8 +150,11 @@ priv fn setup(c: Copy) -> html.Html fails { html.Error } {
         <button type="button" role="tab" id="tab-${x.id}" aria-controls="client-command" aria-selected="${if i == 0 { "true" } else { "false" }}" tabindex="${if i == 0 { "0" } else { "-1" }}" data-command="${x.command}">${x.label}</button>
         """? }?
     html.strict"""
-        <section id="setup" class="ruled"><div class="wrap">
-        <div class="lead"><h2>${c.setup_title}</h2></div>
+        <main id="main">
+        <section id="setup"><div class="wrap">
+        <div class="lead"><h1>${c.guide_title}</h1>
+        <div class="get"><div class="field"><code id="install">${INSTALL}</code><button class="btn" type="button" data-copy="install">Copy</button></div></div>
+        <p class="fine">${rich(c.install_note)}</p></div>
         <ol class="cells three">
         <li><h3>${c.setup_1_title}</h3><p>${rich(c.setup_1_text)}</p>${command("setup-login", "buddytg login")?}</li>
         <li><h3>${c.setup_2_title}</h3><p>${rich(c.setup_2_text)}</p>

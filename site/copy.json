@@ -1,16 +1,93 @@
 {
-  "meta_title": "BuddyTG: Telegram CLI and MCP server for coding agents",
-  "meta_description": "Free, open source Telegram CLI and MCP server for macOS and Linux. Use your own Telegram account from a terminal or coding agents.",
-  "hero_title": "Telegram CLI and MCP server for coding agents",
-  "hero_text": "BuddyTG uses your own Telegram account from a terminal or through Claude Code, Codex, Cursor, and VS Code. It is free, open source software that runs locally on macOS and Linux.",
-  "hero_secondary_button": "View on GitHub",
-  "demo_question": "Migration tests pass. Deploy to staging now or keep it local?",
-  "demo_option_a": "Deploy to Staging",
-  "demo_option_b": "Keep It Local",
-  "demo_hint": "Tap one of the buttons to send a reply.",
-  "demo_after_a": "Received \"Deploy to Staging\" from Telegram. Pushing the migration branch to staging.",
-  "demo_after_b": "Received \"Keep It Local\" from Telegram. Leaving the changes on your machine.",
-  "setup_title": "Set up BuddyTG",
+  "meta_title": "BuddyTG connects your coding agent to Telegram",
+  "meta_description": "Free, open source software for Mac and Linux. Your coding agent asks questions on Telegram and tells you when work is finished.",
+  "day_title": "Leave your desk. Your agent asks you on Telegram.",
+  "day_text": "BuddyTG connects Claude Code, Codex, or Cursor on your computer to your Telegram. Tap an answer on your phone and your coding agent keeps going.",
+  "day_chat": "Your Telegram Bot",
+  "beats": [
+    {
+      "time": "08:40",
+      "place": "Morning Coffee",
+      "message": "The cover photo cuts off the dog. Should I zoom out or crop higher?",
+      "a": "Zoom Out",
+      "b": "Crop Higher",
+      "reply_a": "I zoomed out. The whole dog fits now.",
+      "reply_b": "I cropped higher. Both ears are in the frame."
+    },
+    {
+      "time": "13:10",
+      "place": "At Lunch",
+      "message": "I found it in your chats. Nina wrote 14 Pine Street. Should I add it?",
+      "a": "Add Address",
+      "b": "Keep Old One",
+      "reply_a": "I added 14 Pine Street to the contact page.",
+      "reply_b": "I kept the old address on the page."
+    },
+    {
+      "time": "18:30",
+      "place": "Heading Home",
+      "message": "Draft for Marta: Hi Marta, the booking button works again. Want to take a look?",
+      "a": "Send",
+      "b": "Not Yet",
+      "reply_a": "I sent it to Marta. One last fix left.",
+      "reply_b": "I held the draft back. Nothing went to Marta."
+    },
+    {
+      "time": "22:15",
+      "place": "Before Bed",
+      "message": "I finished and checked everything from today. Should I save a summary to Saved Messages?",
+      "a": "Save Summary",
+      "b": "All Good",
+      "reply_a": "I saved the summary to your Saved Messages.",
+      "reply_b": "All done for tonight. See you tomorrow."
+    }
+  ],
+  "copy_button": "Copy Setup",
+  "can_title": "What your agent can do on Telegram",
+  "cans": [
+    {
+      "title": "Asks you a question",
+      "text": "Your own bot sends buttons, like euros or dollars on a price list, and carries on with your answer."
+    },
+    {
+      "title": "Searches your chats",
+      "text": "It finds details like a restaurant name from last month and checks what is unread without marking anything read."
+    },
+    {
+      "title": "Saves things for later",
+      "text": "It saves notes or links to Saved Messages and labels them, like a train booking under Travel."
+    },
+    {
+      "title": "Tells you when done",
+      "text": "Your own bot sends a notice to your phone when a long job finishes, like sorting your trip photos."
+    }
+  ],
+  "yours_title": "What stays under your control",
+  "yours": [
+    {
+      "title": "Stays on your computer",
+      "text": "Your Telegram login stays on your computer. BuddyTG has no service of its own, so your messages go straight through Telegram."
+    },
+    {
+      "title": "Sending to other people",
+      "text": "Files always wait until you tap Send File in Telegram. Approvals are off by default. Text messages to other people wait only after you turn approvals on."
+    },
+    {
+      "title": "What your agent reads",
+      "text": "Reading a chat never marks messages as read. Whatever your agent reads also goes to the AI service it uses."
+    },
+    {
+      "title": "Deleting and logging out",
+      "text": "Before your agent deletes a saved message, BuddyTG keeps a copy on your computer. Logging out deletes your Telegram login from your computer."
+    }
+  ],
+  "start_title": "Set up BuddyTG for tomorrow morning",
+  "start_text": "Paste one line on your computer, link Telegram by scanning a code with your phone, then connect your agent. The first time, you need a free developer key pair from my.telegram.org.",
+  "guide_link": "Read the Guide",
+  "guide_nav": "Guide",
+  "guide_title": "Install BuddyTG",
+  "guide_meta_title": "BuddyTG guide: Telegram CLI and MCP setup",
+  "guide_meta_description": "Setup guide for BuddyTG on Mac and Linux. Install the CLI, link Telegram, connect MCP in your coding agent, and turn on approvals.",
   "setup_note": "Run `buddytg status` to check what is configured and see the command for anything missing. Run `buddytg approvals on` to make messages to other people wait for your tap in Telegram.",
   "mcp_title": "MCP tools",
   "mcp_text": "Your MCP client starts BuddyTG as a local process and gives your agent Telegram tools. When a call fails, the agent gets the reason if it is safe to share.",
@@ -22,10 +99,6 @@
   "cli_text": "Every MCP action also works from your shell, along with full chat exports, Markdown Saved Messages exports, file downloads, and setup checks.",
   "safety_title": "Safety and limits",
   "footer_note": "BuddyTG is not affiliated with Telegram.",
-  "demo_prompt": "Test the migration and ask me before deploying.",
-  "demo_waiting": "Waiting for your Telegram reply",
-  "demo_again": "Try Again",
-  "demo_chat": "Your Telegram Bot",
   "tool_groups": [
     {
       "icon": "search",

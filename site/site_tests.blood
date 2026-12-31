@@ -3,18 +3,3 @@ namespace site
 test "backticks become code and everything else is escaped" {
     assert rich("Run `a <b>` & go").as_str() == "Run <code>a &lt;b&gt;</code> &amp; go"
 }
-
-test "the dither only gets denser on the way down" {
-    let strip = dither(48)
-    let last: u64 = 0
-    for y in 0..48 {
-        let on: u64 = 0
-        for x in 0..8 { if strip.contains("M${x} ${y}h") { on += 1 } }
-        // Rows of one 8 x 8 block hold different thresholds, so compare the same row of each block.
-        if y % 8 == 0 {
-            assert on >= last
-            last = on
-        }
-    }
-    assert !strip.contains("M0 0h")
-}

@@ -1,0 +1,84 @@
+/* The front page. The words, the sky and the phone share one grid area and hold still while the day scrolls by. */
+html { background: #ffffff; }
+.bar { transition: color 500ms var(--ease-in-out), background-color var(--duration-ui) var(--ease-out), border-color var(--duration-ui) var(--ease-out); color: var(--foreground); }
+.bar[data-over] { border-color: transparent; background: transparent; backdrop-filter: none; }
+
+.day { --hold: 100svh; display: grid; height: calc(100svh + 3 * 90svh); margin-top: -64px; grid-template: minmax(0, 1fr) / minmax(0, 1fr); background: var(--background); color: var(--foreground); }
+.day > * { min-width: 0; grid-area: 1 / 1; }
+.sky, .words, .hand, .ground { position: sticky; top: 0; height: var(--hold); }
+.sky { overflow: hidden; }
+canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.day > .words { z-index: 2; pointer-events: none; }
+.day > .words > div { width: min(570px, 100% - 372px); padding-top: calc(64px + clamp(28px, 11svh, 120px)); pointer-events: auto; }
+h1, .morning h2 { font-size: clamp(38px, 5.2vw, 70px); font-weight: 600; line-height: 1.05; letter-spacing: -0.0265em; text-wrap: balance; transition: color 500ms var(--ease-in-out); }
+.lede { max-width: 27em; margin-top: 18px; transition: color 500ms var(--ease-in-out); }
+.btn.big { margin-top: 28px; }
+
+.reach { z-index: 3; pointer-events: none; }
+.hand { display: flex; align-items: flex-end; justify-content: flex-end; padding-bottom: 92px; }
+.phone { display: flex; width: 316px; height: min(560px, var(--hold) - 64px - 24px - 92px); flex-direction: column; margin-right: 24px; padding: 16px 16px 18px; border-radius: 42px; corner-shape: squircle; background: var(--card); color: var(--card-foreground); box-shadow: 0 0 0 7px var(--bezel, #1d1c1a), 0 0 0 8px rgb(255 255 255 / 0.18), 0 30px 60px -18px rgb(29 28 26 / 0.5); pointer-events: auto; transition: background-color 500ms var(--ease-in-out), color 500ms var(--ease-in-out); }
+.day.dark { --bezel: #313238; }
+.clock { padding: 2px 0 12px; font: 500 13px/1 var(--font-mono); font-variant-numeric: tabular-nums; text-align: center; }
+.who { padding: 0 4px 10px; border-bottom: 1px solid var(--border); font-size: 14px; font-weight: 600; }
+.chat { display: flex; min-height: 0; flex: 1; flex-direction: column; justify-content: flex-end; gap: 8px; list-style: none; outline: none; transition: opacity 120ms var(--ease-out); }
+.chat[data-leaving] { opacity: 0; }
+.chat > li { display: grid; gap: 8px; }
+.chat > li + li { display: none; }
+
+.ground { z-index: 4; display: flex; align-items: flex-end; pointer-events: none; }
+.stops { transition: opacity var(--duration-ui) var(--ease-out); display: grid; grid-template-columns: repeat(4, 1fr); padding-bottom: 18px; color: #eeeff1; pointer-events: auto; }
+.stops button { min-height: 44px; border-radius: var(--radius); corner-shape: squircle; font-size: 14px; font-weight: 500; line-height: 1.15; opacity: 0.66; transition: opacity var(--duration-ui) var(--ease-out), background-color var(--duration-ui) var(--ease-out), transform var(--duration-press) var(--ease-out); }
+.stops button[aria-current="true"] { background: rgb(255 255 255 / 0.12); opacity: 1; }
+.stops button:active { transform: scale(0.97); }
+
+/* The night goes on under the hill */
+.night.ttheme { --background: var(--sidebar); background: var(--background); color: var(--foreground); }
+.night .ruled:first-child { border-top: 0; }
+.night .cell { padding: 40px 32px; }
+.night .cell canvas { height: 176px; margin-bottom: 28px; }
+.night .cell > p { max-width: 34em; }
+
+.morning.ttheme { --background: var(--sidebar); position: relative; display: flex; min-height: max(820px, 100svh); flex-direction: column; border-top: 1px solid var(--border); background: var(--background); color: var(--foreground); }
+.morning > canvas { position: absolute; inset: 0; }
+.morning > .wrap { position: relative; }
+.morning .words { width: min(800px, 100%); padding-top: 88px; }
+.morning .get .field { background: var(--card); }
+.morning footer { margin-top: auto; padding-top: 28px; padding-bottom: 28px; color: var(--muted-foreground); }
+
+@media (hover: hover) and (pointer: fine) { .stops button:hover { opacity: 1; } }
+
+@media (max-width: 1000px) {
+  .day > .words > div { width: calc(100% - 340px); }
+  .phone { width: 286px; margin-right: 8px; }
+}
+/* On a phone the words scroll away and the phone comes up to take their place. */
+@media (max-width: 760px) {
+  .day { height: auto; grid-template-rows: auto calc(100svh + 3 * 80svh); }
+  .day > .sky, .day > .ground { height: var(--hold); grid-row: 1 / -1; }
+  .day > .words { position: static; height: auto; grid-row: 1; }
+  .day > .words > div { width: auto; padding: 92px 0 36px; }
+  .day > .reach { grid-row: 2; }
+  .hand { top: 64px; height: calc(var(--hold) - 64px); align-items: flex-start; padding: 24px 20px 0; }
+  .phone { width: min(264px, 74vw); height: min(440px, var(--hold) - 64px - 24px - 84px); margin: 0; }
+  .chat { justify-content: flex-start; padding-top: 14px; }
+  .stops { padding: 0 10px 12px; }
+  .ground[data-waiting] .stops { opacity: 0; pointer-events: none; }
+  .stops button { font-size: 13px; }
+  .lede { margin-top: 14px; }
+  .btn.big { margin-top: 22px; }
+  .night .cell { padding: 32px 20px; }
+  .morning .words { padding-top: 60px; }
+}
+/* Too short to hold still, such as a phone on its side: the stops move the day. */
+@media (max-height: 520px) {
+  .day { --hold: 620px; height: 620px; }
+  .sky, .words, .hand, .ground { position: relative; }
+}
+@media (max-height: 520px) and (max-width: 760px) { .day { height: auto; grid-template-rows: auto auto; } }
+@media (prefers-reduced-motion: reduce) { .stops button:active { transform: none; } }
+/* Without JavaScript the page is the first message and everything below it. */
+@media (scripting: none) {
+  .day { height: 100svh; }
+  .stops, .day .keys, .day .btn, .night canvas { display: none; }
+}
+@media (scripting: none) and (max-width: 760px) { .day { height: auto; grid-template-rows: auto 100svh; } }

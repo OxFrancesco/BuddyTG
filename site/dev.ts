@@ -15,7 +15,7 @@ const server = Bun.serve({
   port: Number(process.env.PORT ?? 4820),
   async fetch(request) {
     const path = new URL(request.url).pathname
-    const file = Bun.file(join(dist, path === "/" ? "index.html" : path))
+    const file = Bun.file(join(dist, path === "/" ? "index.html" : path.includes(".") ? path : `${path}.html`))
     return (await file.exists()) ? new Response(file, { headers }) : new Response("Not found", { status: 404, headers })
   },
 })

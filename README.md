@@ -687,7 +687,7 @@ starts both Mac builds on a Mac, and publishes the GitHub Release. A manual run 
 | `src/lock.ts` | Single-instance lockfile for each bot's update stream |
 | `src/prompt.ts` | Interactive and secret terminal prompts |
 | `scripts/release.ts` | Builds the four release archives and `SHA256SUMS` |
-| `site/` | Website for `tg.buddytools.org`, written in Blood, plus the install script |
+| `site/` | Website for `tg.buddytools.org` (front page and `/guide`), written in Blood, plus the install script |
 
 The Telegram client uses in-memory storage. After authenticated operations, its exported session is persisted in the local secret store rather than in a session file inside the project.
 
